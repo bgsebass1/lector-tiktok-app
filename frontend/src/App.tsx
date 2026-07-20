@@ -65,6 +65,8 @@ import MapaEmocional from "./pages/MapaEmocional";
 import Influencias from "./pages/Influencias";
 import Estante from "./pages/Estante";
 import NichoMap from "./pages/NichoMap";
+import Narrativas from "./pages/Narrativas";
+import NarrativaArbol from "./pages/NarrativaArbol";
 import Stub from "./pages/Stub";
 
 /** Rutas para los atajos Cmd+1..6. */
@@ -165,6 +167,8 @@ export default function App() {
               <Route path="/influencias" element={<Influencias />} />
               <Route path="/estante" element={<Estante />} />
               <Route path="/nicho-map" element={<NichoMap />} />
+              <Route path="/narrativas" element={<Narrativas />} />
+              <Route path="/narrativas/:id" element={<NarrativaArbol />} />
               <Route path="/radio" element={<Radio />} />
               <Route path="/antologia" element={<Antologia />} />
               <Route path="/wrapped" element={<Wrapped />} />

@@ -357,6 +357,26 @@ export function initDb(): void {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT
     );
+
+    /* ---- Módulo: Narrativas ramificadas (árbol de beats) ---- */
+    CREATE TABLE IF NOT EXISTS narratives (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      logline TEXT,          -- premisa / sinopsis breve
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS narrative_beats (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      narrative_id INTEGER NOT NULL,
+      parent_id INTEGER,     -- null = beat raíz de la narrativa
+      title TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      position INTEGER NOT NULL DEFAULT 0, -- orden entre hermanos
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (narrative_id) REFERENCES narratives(id) ON DELETE CASCADE
+    );
   `);
 
   console.log("✅ Base de datos lista (~/.pliego/data.db).");

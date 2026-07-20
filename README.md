@@ -21,6 +21,7 @@
 
 ### ✍️ Creación
 - **Escribir**: editor de escritura libre con autoguardado y contador de palabras.
+- **Narrativas**: desarrolla varias historias y ramifica cada idea en un árbol de *beats* (título + texto largo). Añade ramas a mano o deja que la IA proponga 3 continuaciones desde cualquier punto. Opción **"Desde PDF"**: sube un documento y la IA lo desmenuza en una narrativa con su estructura de beats (el PDF se lee en tu navegador; solo el texto llega al servidor).
 - **Constelación**: grafo vivo (simulación de fuerzas) que conecta tus libros por temas y autores. Zoom, paneo y nodos arrastrables.
 - **Modo monje**: concentración a pantalla completa con respiración guiada; registra el tiempo en tu heatmap.
 - **Shuffle creativo**: baraja libros/citas/palabras/ideas al azar y los combina con IA en una idea de video.
@@ -114,6 +115,7 @@ Abre **http://localhost:5173**.
 | `/crear`         | Studio (guiones, hooks, captions…)       |
 | `/escribir`      | Editor de escritura libre                |
 | `/constelacion`  | Grafo de libros y temas                  |
+| `/narrativas`, `/narrativas/:id` | Narrativas ramificadas (árbol de beats + import PDF) |
 | `/monje`         | Modo monje (concentración)               |
 | `/shuffle`       | Shuffle creativo                         |
 | `/recursos`      | Banco de recursos B-roll                 |

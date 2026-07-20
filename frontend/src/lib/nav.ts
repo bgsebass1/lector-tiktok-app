@@ -49,6 +49,7 @@ export const drawerSections: NavSection[] = [
       { label: "Modo monje", to: "/monje", icon: "🧘" },
       { label: "Shuffle creativo", to: "/shuffle", icon: "🎲" },
       { label: "Constelación", to: "/constelacion", icon: "🕸️" },
+      { label: "Narrativas", to: "/narrativas", icon: "🌿" },
       { label: "Escribir", to: "/escribir", icon: "✒️" },
       { label: "Taller de escritura", to: "/taller", icon: "🎓" },
       { label: "Recursos B-roll", to: "/recursos", icon: "🎬" },

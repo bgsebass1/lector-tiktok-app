@@ -438,6 +438,26 @@ export interface InflNode {
   created_at: string;
 }
 
+/* ---------- Narrativas ramificadas ---------- */
+
+export interface Narrative {
+  id: number;
+  title: string;
+  logline: string | null;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export interface Beat {
+  id: number;
+  narrative_id: number;
+  parent_id: number | null;
+  title: string;
+  body: string;
+  position: number;
+  created_at: string;
+}
+
 /* ---------- Taller de escritura (60 días) ---------- */
 
 export interface CourseDayMeta {
@@ -926,6 +946,28 @@ export const api = {
     request<InflNode>("/api/influences", { method: "POST", body: JSON.stringify(data) }),
   deleteInfluence: (id: number) => request<{ ok: boolean }>(`/api/influences/${id}`, { method: "DELETE" }),
   expandInfluence: (id: number) => request<InflNode[]>(`/api/influences/${id}/expand`, { method: "POST" }),
+
+  // --- Narrativas ramificadas ---
+  listNarratives: () => request<Narrative[]>("/api/narratives"),
+  createNarrative: (data: { title: string; logline?: string }) =>
+    request<Narrative>("/api/narratives", { method: "POST", body: JSON.stringify(data) }),
+  getNarrative: (id: number) => request<{ narrative: Narrative; beats: Beat[] }>(`/api/narratives/${id}`),
+  updateNarrative: (id: number, data: { title?: string; logline?: string }) =>
+    request<Narrative>(`/api/narratives/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteNarrative: (id: number) => request<{ ok: boolean }>(`/api/narratives/${id}`, { method: "DELETE" }),
+  addBeat: (narrativeId: number, data: { title: string; body?: string; parent_id?: number | null }) =>
+    request<Beat>(`/api/narratives/${narrativeId}/beats`, { method: "POST", body: JSON.stringify(data) }),
+  updateBeat: (beatId: number, data: { title?: string; body?: string }) =>
+    request<Beat>(`/api/narratives/beats/${beatId}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteBeat: (beatId: number) =>
+    request<{ ok: boolean }>(`/api/narratives/beats/${beatId}`, { method: "DELETE" }),
+  branchBeat: (beatId: number) =>
+    request<Beat[]>(`/api/narratives/beats/${beatId}/branch`, { method: "POST" }),
+  importNarrative: (text: string, filename?: string) =>
+    request<{ narrative: Narrative; beats: Beat[] }>("/api/narratives/import", {
+      method: "POST",
+      body: JSON.stringify({ text, filename }),
+    }),
 
   // --- Métricas poéticas (G12) ---
   poetics: (text: string) =>

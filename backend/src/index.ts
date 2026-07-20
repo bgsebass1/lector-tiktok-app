@@ -36,6 +36,7 @@ import { creativeRouter } from "./routes/creative.js";
 import { emotionMapRouter } from "./routes/emotionmap.js";
 import { influencesRouter } from "./routes/influences.js";
 import { courseRouter } from "./routes/course.js";
+import { narrativesRouter } from "./routes/narratives.js";
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 3001);
@@ -83,6 +84,7 @@ app.use("/api/creative", creativeRouter);
 app.use("/api/emotionmap", emotionMapRouter);
 app.use("/api/influences", influencesRouter);
 app.use("/api/course", courseRouter);
+app.use("/api/narratives", narrativesRouter);
 
 
 app.listen(PORT, () => {
