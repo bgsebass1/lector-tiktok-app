@@ -1,0 +1,49 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pliego · Migración privada</title>
+<style>body{background:#17231e;color:#f8f2e7;margin:9vh auto;max-width:30rem;padding:1.4rem;font:17px/1.55 system-ui}h1{font:42px Georgia;margin:.2em 0}label,input,button{display:block;width:100%;box-sizing:border-box}input,button{padding:14px;border:0;border-radius:8px;font:inherit;margin:.3em 0 1.2em}button{background:#f1d396;color:#17231e;cursor:pointer}small,output{color:#eccf93}button:disabled{opacity:.55}</style>
+<small>PLIEGO · RAILWAY → CLOUDFLARE</small>
+<h1>Trasladar mi biblioteca</h1>
+<p>La copia original se conserva. Evita editar Pliego mientras se copia. Primero descarga el respaldo privado y guárdalo fuera del repositorio.</p>
+<form><label>Contraseña de Pliego en Railway<input type=password required id=original autocomplete=off></label>
+<label>Contraseña de Pliego en Cloudflare<input type=password required id=target autocomplete=off></label>
+<button>Descargar copia y comprobar datos</button></form>
+<button hidden style="display:none" id=go>Importar en D1 y verificar</button>
+<output role=status></output>
+<script>
+const $=s=>document.querySelector(s), out=$('output'), go=$('#go')
+let snapshot
+async function source(){
+ const res=await fetch('https://lector-tiktok-app-production.up.railway.app/api/backup',{headers:{Authorization:'Bearer '+$('#original').value},redirect:'error',cache:'no-store'})
+ if(!res.ok) throw Error('No se pudo abrir el respaldo de Railway. Comprueba el acceso.')
+ const file=await res.json()
+ if(file.app!=='pliego'||file.version!==2||!file.data?.books?.length)throw Error('Respaldo incompatible o vacío.')
+ return file
+}
+async function call(path,body){
+ const r=await fetch('/migration/'+path,{method:'POST',body:JSON.stringify(body),headers:{Authorization:'Bearer '+$('#target').value,'Content-Type':'application/json'},redirect:'error'})
+ if(!r.ok)throw Error('Falló el paso '+path+'. Conserva el original y verifica la configuración.')
+ return r.json()
+}
+$('form').onsubmit=async e=>{
+ e.preventDefault(); go.style.display='none';out.textContent='Comprobando el origen…'
+ try{
+ snapshot=await source()
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot)],{type:'application/json'}))
+ link.download='pliego-backup-'+Date.now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+ out.textContent=snapshot.data.books.length+' libros en el origen. Confirma que se guardó la descarga antes de continuar.'
+ go.hidden=false;go.style.display='block'
+ }catch(e){out.textContent=e.message}
+}
+go.onclick=async()=>{
+ go.disabled=true
+ try{
+ await call('init',{})
+ try{await call('import',snapshot)}catch(e){out.textContent='Comprobando si ya existe una copia idéntica…'}
+ const r=await call('verify',snapshot)
+ const current=await source()
+ if(JSON.stringify(current.data)!==JSON.stringify(snapshot.data))throw Error('El origen cambió. No cambies el sitio de producción.')
+ out.textContent='Verificación correcta. '+Object.keys(r.verified).length+' tablas y '+r.verified.books+' libros. Conserva el respaldo.'
+ $('form').reset();snapshot=null
+ }catch(e){out.textContent=e.message;go.disabled=false}
+}
+</script></html>
