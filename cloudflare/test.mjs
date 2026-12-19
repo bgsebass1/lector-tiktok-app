@@ -1,0 +1,61 @@
+import {DatabaseSync} from 'node:sqlite'
+import assert from 'node:assert/strict'
+import worker from './worker.js'
+import {tables,schema} from './generated/schema.js'
+import {routes} from './adapter.js'
+import {initialize,importEmpty,backup,verify} from './portability.js'
+const sqlite=new DatabaseSync(':memory:')
+const DB={
+ prepare(sql){
+   const s=sqlite.prepare(sql)
+   const bound=(...args)=>({
+     bind:bound,first:async()=>s.get(...args),
+     all:async()=>({results:s.all(...args)}),
+     run:async()=>{const r=s.run(...args);return {meta:{changes:r.changes,last_row_id:r.lastInsertRowid}}}
+   })
+   return bound()
+ },
+ async batch(queries){
+   assert(queries.length<=50)
+   sqlite.exec('BEGIN')
+   try{const rows=[];for(const q of queries)rows.push(await q.all());sqlite.exec('COMMIT');return rows}
+   catch(e){sqlite.exec('ROLLBACK');throw e}
+ }
+}
+const env={DB,PLIEGO_PASSWORD:crypto.randomUUID(),ALLOW_IMPORT:'yes'}
+const request=(path,method='GET',body,key=env.PLIEGO_PASSWORD)=>worker.fetch(new Request('https://example.test'+path,{method,headers:{Authorization:'Bearer '+key},body:body&&JSON.stringify(body)}),env)
+assert.equal((await request('/api/backup','GET',null,'incorrect')).status,401)
+assert.equal((await request('/migration/init','POST',{})).status,200)
+const data={}
+for(const [t,cols] of Object.entries(tables)){
+ const info=sqlite.prepare('PRAGMA table_info("'+t+'")').all()
+ assert.deepEqual(cols,info.map(c=>c.name))
+ data[t]=[Object.fromEntries(info.map(c=>[c.name,c.type==='TEXT'?'Línea 1\n"á" 🖋':1]))]
+}
+Object.assign(data.course_days[0],{criteria:'[]',score_detail:'{}',score_reason:'{}'})
+const payload={app:'pliego',version:2,data}
+const corrupt=structuredClone(data)
+corrupt.narrative_beats[0].narrative_id=100
+await assert.rejects(importEmpty(DB,corrupt))
+assert.equal((await backup(DB)).data.books.length,0)
+assert.equal((await request('/migration/import','POST',payload)).status,200)
+assert.equal((await request('/api/books')).status,503)
+await assert.rejects(importEmpty(DB,data))
+await assert.rejects(verify(DB,corrupt))
+assert.equal((await request('/migration/verify','POST',payload)).status,200)
+assert.deepEqual(JSON.parse(JSON.stringify((await backup(DB)).data)),data)
+let count=0
+for(const {parts,method} of routes){
+ if(method!=='GET'||parts.includes('search')&&parts.includes('books')||parts.includes('tiktok'))continue
+ const path='/'+parts.map(p=>p.startsWith(':')?'1':p).join('/')+'?q=abc'
+ const res=await request(path)
+ if(res.status>=500)console.log('FAILED',path,await res.text())
+ assert(res.status<500,path)
+ count++
+}
+const book=await request('/api/books','POST',{title:'Prueba',author:'María'})
+assert.equal(book.status,201)
+assert.equal((await book.json()).id,2)
+assert.equal((await request('/api/books/2','DELETE')).status,200)
+assert.equal((await request('/api/books/2')).status,404)
+console.log('OK:',routes.length,'routes;',count,'GET paths; 26 tables; rollback, auth, verification, create and delete.')

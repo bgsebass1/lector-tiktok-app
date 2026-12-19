@@ -1,0 +1,10 @@
+{
+  "name":"pliego-api",
+  "main":"worker.js",
+  "compatibility_date":"2025-11-01",
+  "compatibility_flags":["nodejs_compat"],
+  "workers_dev":true,
+  "preview_urls":false,
+  "d1_databases":[{"binding":"DB","database_name":"pliego-library"}],
+  "build":{"command":"npm test"}
+}
