@@ -12,6 +12,8 @@
  *   - Se crea un backup diario en ~/.pliego/backups/ y se conservan los 30 más
  *     recientes.
  */
+import { copyFileSync, mkdtempSync, linkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -36,8 +38,44 @@ const LEGACY_DB = join(__dirname, "..", "lector.db");
 /** Escapa una ruta para usarla dentro de una sentencia SQL ('...'). */
 const sqlPath = (p: string) => p.replace(/\\/g, "/").replace(/'/g, "''");
 
-mkdirSync(DATA_DIR, { recursive: true });
-mkdirSync(BACKUPS_DIR, { recursive: true });
+// In production, never silently replace a missing library with a new database.
+export const hosted = Boolean(process.env.RAILWAY_PROJECT_ID || process.env.RAILWAY_VOLUME_MOUNT_PATH || process.env.RAILWAY_ENVIRONMENT);
+export const locked = hosted && (process.env.PLIEGO_PASSWORD || "").length < 16;
+let activePath = DB_PATH;
+if (hosted) {
+  if (!process.env.PLIEGO_DATA_DIR || !existsSync(DB_PATH)) {
+    const copies = existsSync(BACKUPS_DIR) ? readdirSync(BACKUPS_DIR).filter(x => /^data-.*\.db$/.test(x)).length : 0;
+    throw new Error("No se encontró data.db. Copias disponibles: " + copies + ". Sin cambios.");
+  }
+  const dir = mkdtempSync(join(tmpdir(), "pliego-"));
+  const temp = join(dir, "check.db");
+  for (const suffix of ["", "-wal", "-journal"]) {
+    if (existsSync(DB_PATH + suffix)) copyFileSync(DB_PATH + suffix, temp + suffix);
+  }
+  const check = new Database(temp, { fileMustExist: true });
+  try {
+    if (check.pragma("integrity_check", { simple: true }) !== "ok") throw new Error("SQLite: error de integridad");
+    const books = check.prepare("SELECT count(*) AS n FROM books").get() as { n: number };
+    const copies = existsSync(BACKUPS_DIR) ? readdirSync(BACKUPS_DIR).filter(x => /^data-.*\.db$/.test(x)).length : 0;
+    console.log("SQLite OK. Libros:", books.n, "Copias locales:", copies);
+    if (locked) activePath = temp;
+    else {
+      const dest = join(DATA_DIR, "pre-recovery-v1.db");
+      // Retain a consistent copy outside the normal rotation, before schema changes.
+      if (!existsSync(dest)) {
+        const staging = join(DATA_DIR, ".pre-recovery-" + Date.now() + ".db");
+        check.exec("VACUUM INTO '" + sqlPath(staging) + "'");
+        linkSync(staging, dest);
+        rmSync(staging);
+      }
+    }
+  } finally {
+    check.close();
+    if (!locked) rmSync(dir, {recursive:true, force:true});
+  }
+}
+if (!locked) mkdirSync(DATA_DIR, { recursive: true });
+if (!locked) mkdirSync(BACKUPS_DIR, { recursive: true });
 
 // Migración única: BD antigua del proyecto -> ~/.pliego/data.db
 if (!existsSync(DB_PATH) && existsSync(LEGACY_DB)) {
@@ -52,7 +90,7 @@ if (!existsSync(DB_PATH) && existsSync(LEGACY_DB)) {
 }
 
 // Abrimos (o creamos) la base de datos en la ubicación persistente.
-export const db = new Database(DB_PATH);
+export const db = new Database(activePath, {fileMustExist: hosted});
 
 // WAL mejora el rendimiento en lecturas/escrituras concurrentes.
 db.pragma("journal_mode = WAL");
@@ -62,6 +100,7 @@ db.pragma("journal_mode = WAL");
  * Se llama al iniciar el servidor.
  */
 export function backupDaily(): void {
+  if (locked) return;
   try {
     const today = new Date().toISOString().slice(0, 10);
     const dest = join(BACKUPS_DIR, `data-${today}.db`);

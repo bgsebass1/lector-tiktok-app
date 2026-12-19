@@ -5,6 +5,8 @@
  * SQLite y monta las tres familias de rutas: libros, ideas (Grok) y tiktok.
  */
 import "dotenv/config"; // carga las variables de backend/.env
+import { timingSafeEqual, createHash } from "node:crypto";
+import { hosted, locked } from "./db.js";
 import express from "express";
 import cors from "cors";
 
@@ -43,6 +45,25 @@ const PORT = Number(process.env.PORT ?? 3001);
 
 // Middlewares globales.
 app.use(cors()); // permite que el frontend (otro puerto) consuma la API
+const digest = (value: string) => createHash("sha256").update(value).digest();
+app.use((req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  if (req.path === "/api/health" && req.method === "GET") {
+    res.json({status: "ok", locked, auth: hosted});
+    return;
+  }
+  if (!hosted) { next(); return; }
+  if (locked) {
+    res.status(503).json({error:"Biblioteca protegida. Configura PLIEGO_PASSWORD en Railway (mínimo 16 caracteres)."});
+    return;
+  }
+  if (!timingSafeEqual(digest(req.get("authorization") || ""), digest("Bearer " + process.env.PLIEGO_PASSWORD))) {
+    res.status(401).json({error:"Necesitas la contraseña de Pliego."});
+    return;
+  }
+  next();
+});
+app.get("/api/access", (_req, res) => { res.json({ok:true}); });
 app.use(express.json({ limit: "25mb" })); // JSON en req.body (límite alto para restaurar backups)
 
 // Creamos las tablas si no existen.
@@ -50,11 +71,6 @@ initDb();
 
 // Backup diario de la base de datos (conserva los últimos 30).
 backupDaily();
-
-// Endpoint de salud, útil para comprobar que el servidor está vivo.
-app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok" });
-});
 
 // Rutas de la aplicación.
 app.use("/api/books", booksRouter);
