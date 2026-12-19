@@ -585,10 +585,14 @@ export interface WritingSummary {
 const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 
 /** Hace una petición y lanza un error legible si la respuesta no es 2xx. */
-async function request<T>(url: string, options?: RequestInit): Promise<T> {
+export async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(API_BASE + url, {
-    headers: { "Content-Type": "application/json" },
     ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+      ...(sessionStorage.getItem("pliego.auth") ? {Authorization: "Bearer " + sessionStorage.getItem("pliego.auth")} : {}),
+    },
   });
 
   if (!res.ok) {
