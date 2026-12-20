@@ -44,6 +44,20 @@ await assert.rejects(importEmpty(DB,data))
 await assert.rejects(verify(DB,corrupt))
 assert.equal((await request('/migration/verify','POST',payload)).status,200)
 assert.deepEqual(JSON.parse(JSON.stringify((await backup(DB)).data)),data)
+const {token} = await (await request('/api/session','POST')).json()
+const deviceRequest = (path, method='GET') => worker.fetch(new Request('https://example.test'+path, {
+  method, headers: {Authorization:'Session '+token}
+}), env)
+assert.equal((await deviceRequest('/api/access')).status,200)
+assert.equal((await deviceRequest('/api/session','POST')).status,401)
+assert.equal((await deviceRequest('/api/session','DELETE')).status,200)
+assert.equal((await deviceRequest('/api/access')).status,401)
+const {token: secondToken} = await (await request('/api/session','POST')).json()
+const access = () => new Request('https://example.test/api/access', {headers:{Authorization:'Session '+secondToken}})
+assert.equal((await worker.fetch(access(),{...env,PLIEGO_PASSWORD:crypto.randomUUID()})).status,401)
+sqlite.exec('UPDATE device_sessions SET expires_at=0')
+assert.equal((await worker.fetch(access(),env)).status,401)
+assert(!Object.hasOwn((await backup(DB)).data,'device_sessions'))
 let count=0
 for(const {parts,method} of routes){
  if(method!=='GET'||parts.includes('search')&&parts.includes('books')||parts.includes('tiktok'))continue

@@ -584,18 +584,50 @@ export interface WritingSummary {
  */
 const API_BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 
+const deviceKey = "pliego.deviceSession";
+
+export function currentAuth(): string | null {
+  const token = sessionStorage.getItem(deviceKey) || localStorage.getItem(deviceKey);
+  if (token) return "Session " + token;
+  const legacy = sessionStorage.getItem("pliego.auth");
+  return legacy ? "Bearer " + legacy : null;
+}
+
+function clearAuth() {
+  localStorage.removeItem(deviceKey);
+  sessionStorage.removeItem(deviceKey);
+  sessionStorage.removeItem("pliego.auth");
+  window.dispatchEvent(new Event("pliego-locked"));
+}
+
+export async function openSession(password: string, remember: boolean) {
+  const { token } = await request<{ token: string }>("/api/session", {
+    method: "POST", headers: { Authorization: "Bearer " + password },
+  });
+  if (!token) throw new Error("No se pudo iniciar la sesión.");
+  const storage = remember ? localStorage : sessionStorage;
+  storage.setItem(deviceKey, token);
+  (remember ? sessionStorage : localStorage).removeItem(deviceKey);
+  sessionStorage.removeItem("pliego.auth");
+}
+
+export async function closeSession() {
+  if (currentAuth()?.startsWith("Session ")) {
+    await request("/api/session", { method: "DELETE" });
+  }
+  clearAuth();
+}
+
 /** Hace una petición y lanza un error legible si la respuesta no es 2xx. */
 export async function request<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(API_BASE + url, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options?.headers,
-      ...(sessionStorage.getItem("pliego.auth") ? {Authorization: "Bearer " + sessionStorage.getItem("pliego.auth")} : {}),
-    },
-  });
+  const headers = new Headers(options?.headers);
+  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const auth = currentAuth();
+  if (auth && !headers.has("Authorization")) headers.set("Authorization", auth);
+  const res = await fetch(API_BASE + url, { ...options, headers });
 
   if (!res.ok) {
+    if (res.status === 401 && auth && headers.get("Authorization") === auth && currentAuth() === auth) clearAuth();
     let message = `Error ${res.status}`;
     try {
       const body = await res.json();
