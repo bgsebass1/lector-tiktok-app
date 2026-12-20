@@ -5,6 +5,6 @@
   "compatibility_flags":["nodejs_compat"],
   "workers_dev":true,
   "preview_urls":false,
-  "d1_databases":[{"binding":"DB","database_name":"pliego-library"}],
+  "d1_databases":[{"binding":"DB","database_name":"pliego-library","database_id":"5fb48021-375d-41f7-ba0e-7f1a78d8b4d5","migrations_dir":"migrations"}],
   "build":{"command":"npm test"}
 }

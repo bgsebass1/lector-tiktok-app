@@ -9,9 +9,10 @@ async function serve(req,env){
   const url=new URL(req.url), path=url.pathname, method=req.method
   if(method==='OPTIONS')return new Response(null,{status:204})
   if(path==='/migration'&&method==='GET'&&env.ALLOW_IMPORT==='yes')return new Response(page,{headers:{'Content-Type':'text/html;charset=utf-8','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://lector-tiktok-app-production.up.railway.app; frame-ancestors 'none'; form-action 'none'"}})
-  if(path==='/api/health')return Response.json({status:'ok',configured:!!env.DB&&!!env.PLIEGO_PASSWORD})
-  if(!env.DB||!(env.PLIEGO_PASSWORD?.length>=16))return fail('Configuración pendiente',503)
-  if(!timingSafeEqual(digest(req.headers.get('Authorization')||''),digest('Bearer '+env.PLIEGO_PASSWORD)))return fail('Contraseña incorrecta',401)
+  if(path==='/api/health')return Response.json({status:'ok',configured:!!env.DB&&!!(env.PLIEGO_PASSWORD?.trim().length>=16)})
+  const secret=(env.PLIEGO_PASSWORD||'').trim()
+  if(!env.DB||!(secret.length>=16))return fail('Configuración pendiente',503)
+  if(!timingSafeEqual(digest(req.headers.get('Authorization')||''),digest('Bearer '+secret)))return fail('Contraseña incorrecta',401)
   const DB=env.DB
   let body={}
   if(method!=='GET'&&method!=='HEAD'){
@@ -35,13 +36,16 @@ async function serve(req,env){
 }
 export default {
   async fetch(req,env){
-    const allowed=env.APP_ORIGIN||'https://lector-tiktok-app-two.vercel.app'
+    const allowedList=(env.APP_ORIGIN||'https://lector-tiktok-app-two.vercel.app').split(',').map(s=>s.trim()).filter(Boolean)
     const origin=req.headers.get('Origin')
-    if(origin&&origin!==allowed&&origin!==new URL(req.url).origin)return fail('Origen no permitido',403)
+    const selfOrigin=new URL(req.url).origin
+    if(origin&&!allowedList.includes(origin)&&origin!==selfOrigin)return fail('Origen no permitido',403)
+    const corsOrigin=origin&&allowedList.includes(origin)?origin:allowedList[0]
     let res
     try{res=await serve(req,env)}catch{res=fail('Operación interrumpida. Revisa la configuración y el formato de los datos.',500)}
     const headers=new Headers(res.headers)
-    headers.set('Access-Control-Allow-Origin',allowed)
+    headers.set('Access-Control-Allow-Origin',corsOrigin)
+    headers.set('Vary','Origin')
     headers.set('Access-Control-Allow-Methods','GET, POST, PATCH, PUT, DELETE, OPTIONS')
     headers.set('Access-Control-Allow-Headers','Content-Type, Authorization')
     headers.set('Cache-Control','no-store')

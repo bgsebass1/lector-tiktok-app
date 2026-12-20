@@ -5,4 +5,6 @@ node_modules/
 generated/
 *.db*
 *.sql
+!migrations/
+!migrations/*.sql
 *backup*.json

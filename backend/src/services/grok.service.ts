@@ -29,7 +29,7 @@ interface Provider {
 function providers(): Provider[] {
   const list: Provider[] = [];
   const baseUrl = GROK_CONFIG.BASE_URL;
-  const key = process.env.GROK_API_KEY;
+  const key = process.env.GROK_API_KEY || process.env.GROQ_API_KEY;
   if (key && key !== "tu_api_key_aqui") {
     list.push({ baseUrl, apiKey: key, model: GROK_CONFIG.MODEL, label: `principal (${GROK_CONFIG.MODEL})` });
     // Modelo de respaldo en la misma clave: en Groq el límite es POR modelo,
