@@ -3,13 +3,12 @@
  *
  * Estrategias:
  *   - Navegaciones (HTML)      -> network-first con fallback al shell cacheado (offline).
- *   - /api/*                   -> network-first con fallback a cache.
+ *   - /api/*                   -> solo red para respetar el cierre de sesión.
  *   - Carátulas de Open Library-> stale-while-revalidate.
  *   - Resto de assets propios  -> cache-first.
  */
-const VERSION = "pliego-v2";
+const VERSION = "pliego-v3";
 const STATIC = `static-${VERSION}`;
-const API = `api-${VERSION}`;
 const COVERS = `covers-${VERSION}`;
 
 self.addEventListener("install", () => {
@@ -31,12 +30,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
 
+  if (url.pathname.startsWith("/api/") || request.headers.has("Authorization")) return;
   if (request.mode === "navigate") {
     event.respondWith(navigationHandler(request));
-    return;
-  }
-  if (url.origin === self.location.origin && url.pathname.startsWith("/api/")) {
-    event.respondWith(networkFirst(request, API));
     return;
   }
   if (url.hostname.includes("openlibrary.org")) {
@@ -57,19 +53,6 @@ async function navigationHandler(request) {
     return res;
   } catch (e) {
     return (await cache.match("/index.html")) || (await cache.match("/")) || Response.error();
-  }
-}
-
-async function networkFirst(request, cacheName) {
-  const cache = await caches.open(cacheName);
-  try {
-    const res = await fetch(request);
-    if (res.ok) cache.put(request, res.clone());
-    return res;
-  } catch (e) {
-    const cached = await cache.match(request);
-    if (cached) return cached;
-    throw e;
   }
 }
 

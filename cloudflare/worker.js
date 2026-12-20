@@ -1,6 +1,7 @@
 import page from "./generated/page.js"
 import './generated/routes.js'
-import {context,dispatch} from './adapter.js'
+import {checkSession,issueSession,revokeSession,sessionSchema} from './generated/services/deviceSessions.js'
+import {context,dispatch,db} from './adapter.js'
 import {initialize,backup,importEmpty,verify} from './portability.js'
 import {timingSafeEqual,createHash} from 'node:crypto'
 const digest=x=>createHash('sha256').update(x).digest()
@@ -11,8 +12,22 @@ async function serve(req,env){
   if(path==='/migration'&&method==='GET'&&env.ALLOW_IMPORT==='yes')return new Response(page,{headers:{'Content-Type':'text/html;charset=utf-8','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self' https://lector-tiktok-app-production.up.railway.app; frame-ancestors 'none'; form-action 'none'"}})
   if(path==='/api/health')return Response.json({status:'ok',configured:!!env.DB&&!!env.PLIEGO_PASSWORD})
   if(!env.DB||!(env.PLIEGO_PASSWORD?.length>=16))return fail('Configuración pendiente',503)
-  if(!timingSafeEqual(digest(req.headers.get('Authorization')||''),digest('Bearer '+env.PLIEGO_PASSWORD)))return fail('Contraseña incorrecta',401)
-  const DB=env.DB
+  const DB=env.DB, header=req.headers.get('Authorization')||''
+  const owner=timingSafeEqual(digest(header),digest('Bearer '+env.PLIEGO_PASSWORD))
+  if(path==='/api/session'&&method==='POST'&&owner){
+    await DB.prepare(sessionSchema).run()
+    return Response.json(await context.run(DB,()=>issueSession(db,env.PLIEGO_PASSWORD)))
+  }
+  if(!owner){
+    if(!header.startsWith('Session ')||!path.startsWith('/api/'))return fail('Contraseña incorrecta',401)
+    if(!await DB.prepare("SELECT 1 FROM sqlite_master WHERE name='device_sessions' AND type='table'").first())return fail('Sesión caducada',401)
+    if(!await context.run(DB,()=>checkSession(db,header,env.PLIEGO_PASSWORD)))return fail('Contraseña incorrecta',401)
+    if(path==='/api/session'){
+      if(method!=='DELETE')return fail('Se requiere la contraseña de Pliego.',401)
+      await context.run(DB,()=>revokeSession(db,header,env.PLIEGO_PASSWORD))
+      return Response.json({ok:true})
+    }
+  }
   let body={}
   if(method!=='GET'&&method!=='HEAD'){
     try{body=JSON.parse((await req.text())||'{}')}catch{return fail('JSON inválido',400)}

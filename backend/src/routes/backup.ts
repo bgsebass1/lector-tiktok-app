@@ -17,7 +17,7 @@ export const backupRouter = Router();
 /** Lista todas las tablas de usuario (excluye internas de SQLite). */
 function allTables(): string[] {
   return db
-    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'device_sessions'")
     .all()
     .map((r) => (r as { name: string }).name);
 }

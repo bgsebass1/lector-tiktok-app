@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { closeSession, currentAuth } from "../lib/api";
 import { notifyOk } from "../lib/notify";
 import { isDetox, detoxUntil, startDetox, endDetox } from "../lib/detox";
 
@@ -22,6 +23,7 @@ const ITEMS: Item[] = [
  */
 export default function Configuracion() {
   const navigate = useNavigate();
+  const [logoutError, setLogoutError] = useState("");
 
   function repeatOnboarding() {
     localStorage.removeItem("pliego_onboarded");
@@ -65,6 +67,13 @@ export default function Configuracion() {
           🪶 Ver el recorrido de bienvenida otra vez
         </button>
       </div>
+
+      {currentAuth() && <div className="mt-4">
+        <button className="btn-ghost w-full" onClick={() => {
+          closeSession().catch(() => setLogoutError("Conéctate a internet y vuelve a intentar cerrar la sesión."));
+        }}>Cerrar sesión en este dispositivo</button>
+        <p role="status">{logoutError}</p>
+      </div>}
 
       {/* fin */}
       <div className="mt-10 text-center text-xs text-muted">

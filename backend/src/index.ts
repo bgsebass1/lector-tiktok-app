@@ -6,7 +6,8 @@
  */
 import "dotenv/config"; // carga las variables de backend/.env
 import { timingSafeEqual, createHash } from "node:crypto";
-import { hosted, locked } from "./db.js";
+import { checkSession, issueSession, revokeSession, sessionSchema } from "./services/deviceSessions.js";
+import { db, hosted, locked } from "./db.js";
 import express from "express";
 import cors from "cors";
 
@@ -46,7 +47,8 @@ const PORT = Number(process.env.PORT ?? 3001);
 // Middlewares globales.
 app.use(cors()); // permite que el frontend (otro puerto) consuma la API
 const digest = (value: string) => createHash("sha256").update(value).digest();
-app.use((req, res, next) => {
+if (hosted && !locked) db.exec(sessionSchema);
+app.use(async (req, res, next) => {
   res.set("Cache-Control", "private, no-store");
   if (req.path === "/api/health" && req.method === "GET") {
     res.json({status: "ok", locked, auth: hosted});
@@ -57,7 +59,24 @@ app.use((req, res, next) => {
     res.status(503).json({error:"Biblioteca protegida. Configura PLIEGO_PASSWORD en Railway (mínimo 16 caracteres)."});
     return;
   }
-  if (!timingSafeEqual(digest(req.get("authorization") || ""), digest("Bearer " + process.env.PLIEGO_PASSWORD))) {
+  const header = req.get("authorization") || "";
+  const password = process.env.PLIEGO_PASSWORD!;
+  const owner = timingSafeEqual(digest(header), digest("Bearer " + password));
+  try {
+    if (req.path === "/api/session" && req.method === "POST" && owner) {
+      res.json(await issueSession(db, password));
+      return;
+    }
+    if (await checkSession(db, header, password)) {
+      if (req.path === "/api/session" && req.method === "DELETE") {
+        await revokeSession(db, header, password);
+        res.json({ ok: true });
+        return;
+      }
+      if (req.path !== "/api/session") { next(); return; }
+    }
+  } catch (err) { next(err); return; }
+  if (!owner) {
     res.status(401).json({error:"Necesitas la contraseña de Pliego."});
     return;
   }
