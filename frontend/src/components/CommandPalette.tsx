@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { api, type SearchResult } from "../lib/api";
+import { useBodyScrollLock } from "../lib/navigation";
 
 interface Props {
   open: boolean;
@@ -27,7 +28,7 @@ const TYPE_META: Record<SearchResult["type"], { label: string; icon: string }> =
 
 /**
  * Paleta de comandos / búsqueda global (mejora transversal 1).
- * Se abre con Cmd+K. Busca en libros, citas, palabras, ideas y guiones.
+ * Se abre con Cmd+K o desde la lupa móvil. Adaptada al teclado virtual de iOS.
  */
 export default function CommandPalette({ open, onClose }: Props) {
   const [q, setQ] = useState("");
@@ -35,12 +36,15 @@ export default function CommandPalette({ open, onClose }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
+  useBodyScrollLock(open);
+
   // Al abrir, enfocamos el input y limpiamos.
   useEffect(() => {
     if (open) {
       setQ("");
       setResults([]);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      const id = window.setTimeout(() => inputRef.current?.focus(), 40);
+      return () => window.clearTimeout(id);
     }
   }, [open]);
 
@@ -66,7 +70,9 @@ export default function CommandPalette({ open, onClose }: Props) {
   }, [open, onClose]);
 
   function go(r: SearchResult) {
-    navigate(r.to);
+    // Si el resultado es una cita con ID, navegamos directo a su enlace profundo.
+    const dest = r.type === "cita" && r.id ? `/citas/${r.id}` : r.to;
+    navigate(dest);
     onClose();
   }
 
@@ -80,28 +86,44 @@ export default function CommandPalette({ open, onClose }: Props) {
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[60] flex items-start justify-center bg-black/70 p-4 pt-[12vh] backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-start justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-4 sm:pt-[10vh]"
+          style={{
+            paddingTop: "max(0.75rem, calc(env(safe-area-inset-top, 0px) + 0.75rem))",
+            paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
+          }}
           onClick={onClose}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className="card w-full max-w-xl overflow-hidden"
+            className="card flex max-h-[82dvh] w-full max-w-xl flex-col overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
-            initial={{ scale: 0.96, y: -10 }}
+            initial={{ scale: 0.97, y: -8 }}
             animate={{ scale: 1, y: 0 }}
-            exit={{ scale: 0.96, y: -10 }}
+            exit={{ scale: 0.97, y: -8 }}
           >
-            <input
-              ref={inputRef}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar libros, citas, palabras, ideas, guiones…"
-              className="w-full bg-transparent px-5 py-4 text-lg text-cream placeholder:text-muted focus:outline-none"
-            />
+            <div className="flex items-center gap-2 pr-3">
+              <input
+                ref={inputRef}
+                type="search"
+                enterKeyHint="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Buscar libros, citas, palabras, ideas…"
+                className="min-w-0 flex-1 bg-transparent px-4 py-3.5 text-base text-cream placeholder:text-muted focus:outline-none sm:px-5 sm:py-4 sm:text-lg"
+              />
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar búsqueda"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm text-muted transition hover:text-cream"
+              >
+                ✕
+              </button>
+            </div>
 
-            <div className="max-h-[50vh] overflow-y-auto border-t border-border">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-border">
               {q && results.length === 0 && (
                 <p className="px-5 py-6 text-sm text-muted">Sin resultados para “{q}”.</p>
               )}
@@ -115,13 +137,14 @@ export default function CommandPalette({ open, onClose }: Props) {
                     </p>
                     {items.map((r) => (
                       <button
+                        type="button"
                         key={`${r.type}-${r.id}`}
                         onClick={() => go(r)}
-                        className="block w-full px-5 py-2 text-left transition hover:bg-carbon"
+                        className="flex min-h-[44px] w-full flex-col justify-center px-5 py-2.5 text-left transition active:bg-carbon hover:bg-carbon sm:block"
                       >
                         <span className="text-cream">{r.title}</span>
                         {r.subtitle && (
-                          <span className="ml-2 text-sm text-muted">{r.subtitle}</span>
+                          <span className="text-xs text-muted sm:ml-2 sm:text-sm">{r.subtitle}</span>
                         )}
                       </button>
                     ))}
@@ -130,7 +153,7 @@ export default function CommandPalette({ open, onClose }: Props) {
               })}
             </div>
 
-            <div className="border-t border-border px-5 py-2 text-right font-mono text-xs text-muted">
+            <div className="hidden border-t border-border px-5 py-2 text-right font-mono text-xs text-muted sm:block">
               esc para cerrar
             </div>
           </motion.div>

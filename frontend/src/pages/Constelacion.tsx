@@ -325,16 +325,16 @@ export default function Constelacion() {
           )}
 
           {/* Controles de zoom */}
-          <div className="absolute right-3 top-3 z-10 flex flex-col gap-1">
-            <button onClick={() => zoomCenter(1.25)} className="h-8 w-8 rounded-lg border border-border bg-surface/90 text-lg text-cream hover:border-gold">+</button>
-            <button onClick={() => zoomCenter(1 / 1.25)} className="h-8 w-8 rounded-lg border border-border bg-surface/90 text-lg text-cream hover:border-gold">−</button>
-            <button onClick={() => setView({ tx: 0, ty: 0, k: 1 })} className="h-8 w-8 rounded-lg border border-border bg-surface/90 text-xs text-muted hover:border-gold" title="Restablecer">⟲</button>
+          <div className="absolute right-3 top-3 z-10 flex flex-col gap-1.5">
+            <button type="button" aria-label="Acercar" onClick={() => zoomCenter(1.25)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface/90 text-lg text-cream hover:border-gold sm:h-9 sm:w-9">+</button>
+            <button type="button" aria-label="Alejar" onClick={() => zoomCenter(1 / 1.25)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface/90 text-lg text-cream hover:border-gold sm:h-9 sm:w-9">−</button>
+            <button type="button" aria-label="Restablecer vista" onClick={() => setView({ tx: 0, ty: 0, k: 1 })} className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface/90 text-sm text-muted hover:border-gold sm:h-9 sm:w-9" title="Restablecer">⟲</button>
           </div>
 
           <svg
             ref={svgRef}
             viewBox={`0 0 ${W} ${H}`}
-            className="h-[68vh] w-full cursor-grab touch-none select-none active:cursor-grabbing"
+            className="h-[64dvh] w-full cursor-grab touch-none select-none active:cursor-grabbing md:h-[68vh]"
           >
             {/* Fondo para paneo / deselección */}
             <rect x={0} y={0} width={W} height={H} fill="transparent" onPointerDown={onBgDown} />

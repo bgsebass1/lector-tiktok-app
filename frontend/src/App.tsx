@@ -21,6 +21,7 @@ import { isDetox, isBlocked, detoxUntil, endDetox } from "./lib/detox";
 import { notifyOk } from "./lib/notify";
 import Onboarding from "./components/Onboarding";
 import PageTransition from "./components/PageTransition";
+import { ScrollManager } from "./lib/navigation";
 
 import Dashboard from "./pages/Dashboard";
 import Books from "./pages/Books";
@@ -114,6 +115,7 @@ export default function App() {
 
   return (
     <RadioProvider>
+      <ScrollManager />
       <AppShell onOpenSearch={() => setSearchOpen(true)}>
         {/* AnimatePresence + key por ruta = transición al cambiar de página. */}
         {isDetox() && isBlocked(location.pathname) ? (
@@ -218,9 +220,12 @@ export default function App() {
       {/* Banner para instalar la PWA (iOS/Android). */}
       <InstallPrompt />
 
-      {/* Notificaciones (toasts) con estilo dark editorial. */}
+      {/* Notificaciones (toasts) con estilo dark editorial y espacio sobre BottomNav. */}
       <Toaster
         position="bottom-center"
+        containerStyle={{
+          bottom: "calc(5rem + env(safe-area-inset-bottom, 0px))",
+        }}
         toastOptions={{
           style: {
             background: "#141414",
