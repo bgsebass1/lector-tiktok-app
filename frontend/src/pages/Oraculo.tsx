@@ -2,6 +2,8 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { api, type OracleConsultation } from "../lib/api";
 import { notifyGrokError } from "../lib/notify";
+import QuoteShareSheet from "../components/QuoteShareSheet";
+import type { ShareableQuote } from "../lib/shareEngine";
 
 type Phase = "ask" | "loading" | "result";
 
@@ -13,6 +15,7 @@ export default function Oraculo() {
   const [phase, setPhase] = useState<Phase>("ask");
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState<OracleConsultation | null>(null);
+  const [sharingQuote, setSharingQuote] = useState<ShareableQuote | null>(null);
 
   async function consult() {
     if (!question.trim()) return;
@@ -34,7 +37,8 @@ export default function Oraculo() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center text-center">
+    <div className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center text-center">
+      <QuoteShareSheet quote={sharingQuote} onClose={() => setSharingQuote(null)} />
       {/* Libro */}
       <motion.div
         animate={phase === "loading" ? { rotate: [0, -3, 3, -2, 0], scale: [1, 1.05, 1] } : {}}
@@ -55,7 +59,7 @@ export default function Oraculo() {
               placeholder="¿Debo aceptar este camino?"
               className="input mt-6 min-h-[90px] resize-none text-center font-serif text-lg"
             />
-            <button onClick={consult} disabled={!question.trim()} className="btn-gold mt-4 w-full disabled:opacity-40">
+            <button type="button" onClick={consult} disabled={!question.trim()} className="btn-gold mt-4 w-full disabled:opacity-40">
               Consultar al oráculo
             </button>
           </motion.div>
@@ -85,7 +89,25 @@ export default function Oraculo() {
               <p className="whitespace-pre-wrap font-serif text-lg leading-relaxed text-cream/90">{result.interpretation}</p>
             </motion.div>
 
-            <button onClick={reset} className="btn-ghost mt-6">Volver a preguntar</button>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setSharingQuote({
+                    text: result.quote_text,
+                    author: result.quote_author,
+                    deepLinkPath: "/oraculo",
+                    contextLabel: "Oráculo literario",
+                  })
+                }
+                className="btn-gold"
+              >
+                Compartir frase
+              </button>
+              <button type="button" onClick={reset} className="btn-ghost">
+                Volver a preguntar
+              </button>
+            </div>
             <p className="mt-3 text-xs text-muted">Consulta guardada.</p>
           </motion.div>
         )}

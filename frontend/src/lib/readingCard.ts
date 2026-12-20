@@ -97,18 +97,14 @@ async function loadCover(url?: string | null): Promise<HTMLImageElement | null> 
 export async function drawCard(card: ReadingCard, format: "historia" | "publicacion" | "tarjeta"): Promise<File> {
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
-  canvas.height = format === "historia" ? 1920 : 1350;
+  const maxCanvasHeight = format === "publicacion" ? 1350 : 1920;
+  canvas.height = maxCanvasHeight;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Imagen no disponible");
-  const height = format === "tarjeta" ? 1920 : canvas.height;
-  const bg = ctx.createLinearGradient(0, 0, 1080, height);
-  bg.addColorStop(0, "#755740"); bg.addColorStop(.49, "#332b28"); bg.addColorStop(1, "#17171c");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1080, height);
   const img = await loadCover(card.cover);
   const x = 112, width = 856;
   function lines(text: string, size: number, serif: boolean, available = width) {
-    ctx!.font = size + (serif ? "px Georgia, serif" : "px sans-serif");
+    ctx!.font = size + (serif ? 'px "Cormorant Garamond", Georgia, serif' : 'px "Inter", sans-serif');
     const result: string[] = [];
     for (const p of text.split("\n")) {
       let line = "";
@@ -136,14 +132,22 @@ export async function drawCard(card: ReadingCard, format: "historia" | "publicac
   }
   const bookRows = card.books ?? [];
   const extra = bookRows.length * 92 + 106 + (card.metrics ? 164 : 0) + (card.days ? 200 : 0) + (card.progress ? 100 : 0);
-  while (extra + bodyHeight() > height - 100 && size > 26) {
+  while (extra + bodyHeight() > maxCanvasHeight - 100 && size > 18) {
     size -= 2;
     heading = lines(card.title, size, true, textWidth);
   }
   const box = Math.ceil(extra + bodyHeight());
-  if (box > height - 100) throw new Error("Texto demasiado largo");
-  if (format === "tarjeta") canvas.height = box + 32;
-  const top = (canvas.height - box) / 2;
+  // Ajustar canvas.height ANTES de dibujar el fondo para no borrar el contexto 2D.
+  if (format === "tarjeta") {
+    canvas.height = Math.max(540, box + 96);
+  } else if (box + 100 > canvas.height) {
+    canvas.height = box + 100;
+  }
+  const bg = ctx.createLinearGradient(0, 0, 1080, canvas.height);
+  bg.addColorStop(0, "#755740"); bg.addColorStop(.49, "#332b28"); bg.addColorStop(1, "#17171c");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1080, canvas.height);
+  const top = Math.max(24, (canvas.height - box) / 2);
   ctx.fillStyle = "#1a1918";
   ctx.beginPath(); ctx.roundRect(50, top, 980, box, 38); ctx.fill();
   const bodyTop = top + 48;

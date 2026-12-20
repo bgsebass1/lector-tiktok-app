@@ -9,6 +9,8 @@ import {
   type Word,
 } from "../lib/api";
 import CountUp from "../components/CountUp";
+import QuoteShareSheet from "../components/QuoteShareSheet";
+import type { ShareableQuote } from "../lib/shareEngine";
 
 /** Accesos rápidos a los módulos (sección "Explora Pliego"). */
 const EXPLORE: Array<{ icon: string; label: string; desc: string; to: string }> = [
@@ -55,6 +57,7 @@ export default function Dashboard() {
   const [ideas, setIdeas] = useState<SavedIdeas[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [words, setWords] = useState<Word[]>([]);
+  const [sharingQuote, setSharingQuote] = useState<ShareableQuote | null>(null);
 
   useEffect(() => {
     api.listBooks().then(setBooks).catch(() => {});
@@ -88,15 +91,16 @@ export default function Dashboard() {
 
   return (
     <div>
+      <QuoteShareSheet quote={sharingQuote} onClose={() => setSharingQuote(null)} />
       {/* Saludo */}
       <section className="mb-8">
-        <h1 className="font-display text-5xl text-cream">
+        <h1 className="font-display text-4xl text-cream sm:text-5xl">
           {greeting()}, Sebastian <span className="text-gold">😁</span>
         </h1>
         <p className="mt-2 font-serif text-xl text-muted">¿Qué vamos a crear hoy?</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Link to="/mood" className="rounded-full border border-border px-3 py-1.5 text-sm text-cream transition hover:border-gold">🎭 Hoy me siento…</Link>
-          <Link to="/oraculo" className="rounded-full border border-border px-3 py-1.5 text-sm text-cream transition hover:border-gold">🔮 Consultar al oráculo</Link>
+          <Link to="/mood" className="inline-flex min-h-[40px] items-center rounded-full border border-border px-3.5 py-1.5 text-sm text-cream transition hover:border-gold">🎭 Hoy me siento…</Link>
+          <Link to="/oraculo" className="inline-flex min-h-[40px] items-center rounded-full border border-border px-3.5 py-1.5 text-sm text-cream transition hover:border-gold">🔮 Consultar al oráculo</Link>
         </div>
         {todayIntention && (
           <p className="mt-3 inline-block rounded-lg border border-gold/30 bg-gold/5 px-3 py-1.5 text-sm text-gold">
@@ -169,8 +173,33 @@ export default function Dashboard() {
             <Empty text="Guarda citas para verlas aquí." />
           ) : (
             <>
-              <p className="font-serif text-lg italic text-cream">“{quoteOfDay.text}”</p>
-              {quoteOfDay.book_author && <p className="mt-2 text-sm text-muted">— {quoteOfDay.book_author}</p>}
+              <p className="font-serif text-lg italic leading-relaxed text-cream">“{quoteOfDay.text}”</p>
+              {(quoteOfDay.book_author || quoteOfDay.book_title) && (
+                <p className="mt-2 text-sm text-muted">
+                  {quoteOfDay.book_author ? `— ${quoteOfDay.book_author}` : ""}
+                  {quoteOfDay.book_title ? ` · ${quoteOfDay.book_title}` : ""}
+                </p>
+              )}
+              <div className="mt-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSharingQuote({
+                      quoteId: quoteOfDay.id,
+                      bookId: quoteOfDay.book_id,
+                      text: quoteOfDay.text,
+                      author: quoteOfDay.book_author,
+                      bookTitle: quoteOfDay.book_title,
+                      page: quoteOfDay.page,
+                      coverUrl: books.find((b) => b.id === quoteOfDay.book_id)?.cover_url ?? null,
+                      contextLabel: "Cita del día",
+                    })
+                  }
+                  className="btn-ghost inline-flex min-h-[38px] items-center gap-1.5 !px-3.5 !py-1.5 text-xs"
+                >
+                  Compartir frase
+                </button>
+              </div>
             </>
           )}
         </Widget>
