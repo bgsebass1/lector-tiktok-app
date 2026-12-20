@@ -1,3 +1,5 @@
+import ReadingShare from "../components/ReadingShare";
+import { sessionCard, quoteCard, type ReadingCard } from "../lib/readingCard";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, type Book, type ReadingSession, type Highlight } from "../lib/api";
@@ -17,6 +19,7 @@ function clock(s: number): string {
 export default function LeerSesion() {
   const { bookId } = useParams();
   const id = Number(bookId);
+  const [sharing, setSharing] = useState<ReadingCard | null>(null);
   const navigate = useNavigate();
 
   const [book, setBook] = useState<Book | null>(null);
@@ -72,6 +75,8 @@ export default function LeerSesion() {
         )}
       </div>
 
+      {sharing && <ReadingShare card={sharing} onClose={() => setSharing(null)} />}
+
       {/* Cronómetro */}
       <div className="card p-8 text-center">
         <div className="font-mono text-6xl text-cream">{clock(seconds)}</div>
@@ -102,6 +107,7 @@ export default function LeerSesion() {
               {h.note && <p className="mt-2 text-sm text-cream/80">{h.note}</p>}
               <div className="mt-2 flex items-center justify-between">
                 <span className="text-xs text-muted">{h.page != null ? `p. ${h.page}` : ""}</span>
+                <button className="btn-ghost" onClick={() => setSharing(quoteCard(h, book?.author, book?.cover_url))}>Compartir</button>
                 <button onClick={async () => { await api.deleteHighlight(h.id); loadData(); }} className="text-xs text-muted hover:text-red-400">
                   Borrar
                 </button>
@@ -121,12 +127,13 @@ export default function LeerSesion() {
           <h2 className="mb-3 text-2xl text-cream">Sesiones de este libro</h2>
           <div className="space-y-2">
             {sessions.map((s) => (
-              <div key={s.id} className="card flex items-center justify-between gap-3 p-3 text-sm">
+              <div key={s.id} className="card flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
                 <span className="text-cream">{fmtMin(s.minutes)}{s.pages ? ` · ${s.pages} pp` : ""}</span>
                 <span className="text-muted">
                   {s.created_at.slice(0, 10)}
                   {s.note && <span className="italic"> · {s.note}</span>}
                 </span>
+                <button className="btn-ghost" onClick={() => setSharing(sessionCard(s, book?.cover_url))}>Compartir sesión</button>
               </div>
             ))}
           </div>

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import * as htmlToImage from "html-to-image";
+import { useEffect, useMemo, useState } from "react";
+import ReadingShare from "../components/ReadingShare";
+import { quoteCard, type ReadingCard } from "../lib/readingCard";
 import { api, type Quote, type Book, type QuoteVideoIdea } from "../lib/api";
 import { notifyOk, notifyGrokError } from "../lib/notify";
 import GrokLoading from "../components/GrokLoading";
@@ -16,7 +17,7 @@ export default function Citas() {
   const [showAdd, setShowAdd] = useState(false);
 
   // Cita seleccionada para exportar como imagen.
-  const [exporting, setExporting] = useState<Quote | null>(null);
+  const [exporting, setExporting] = useState<ReadingCard | null>(null);
   // Cita seleccionada para imprimir (PDF A4).
   const [printing, setPrinting] = useState<Quote | null>(null);
 
@@ -103,7 +104,7 @@ export default function Citas() {
               )}
               <div className="mt-4 flex flex-wrap gap-2">
                 <button onClick={() => toVideo(q)} className="btn-ghost text-xs">🎬 A video</button>
-                <button onClick={() => setExporting(q)} className="btn-ghost text-xs">🖼️ Exportar</button>
+                <button onClick={() => setExporting(quoteCard(q, q.book_author, books.find(b => b.id === q.book_id)?.cover_url))} className="btn-ghost text-xs">Compartir</button>
                 <button onClick={() => setPrinting(q)} className="btn-ghost text-xs">🖨️ Imprimir</button>
                 <button onClick={() => remove(q.id)} className="text-xs text-muted hover:text-red-400">Borrar</button>
               </div>
@@ -116,7 +117,7 @@ export default function Citas() {
       {showAdd && (
         <AddQuoteModal books={books} onClose={() => setShowAdd(false)} onSaved={() => { setShowAdd(false); load(); }} />
       )}
-      {exporting && <ExportModal quote={exporting} onClose={() => setExporting(null)} />}
+      {exporting && <ReadingShare card={exporting} onClose={() => setExporting(null)} />}
       {printing && <PrintModal quote={printing} onClose={() => setPrinting(null)} />}
 
       {/* Panel de ideas de video */}
@@ -191,71 +192,6 @@ function AddQuoteModal({ books, onClose, onSaved }: { books: Book[]; onClose: ()
   );
 }
 
-/* ---------- Modal: exportar como imagen ---------- */
-
-const FORMATS = {
-  story: { label: "Story 1080×1920", w: 1080, h: 1920 },
-  post: { label: "Post 1080×1350", w: 1080, h: 1350 },
-};
-
-function ExportModal({ quote, onClose }: { quote: Quote; onClose: () => void }) {
-  const [format, setFormat] = useState<keyof typeof FORMATS>("story");
-  const cardRef = useRef<HTMLDivElement>(null);
-  const dims = FORMATS[format];
-
-  // Vista previa escalada (la imagen real se exporta a tamaño completo).
-  const previewScale = 0.22;
-
-  async function download() {
-    if (!cardRef.current) return;
-    try {
-      const dataUrl = await htmlToImage.toPng(cardRef.current, {
-        width: dims.w,
-        height: dims.h,
-        pixelRatio: 1,
-        // Anulamos la escala de la vista previa para exportar a tamaño real.
-        style: { transform: "scale(1)", transformOrigin: "top left" },
-      });
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = `cita-${quote.id}-${format}.png`;
-      a.click();
-      notifyOk("Imagen descargada.");
-    } catch (err) {
-      notifyGrokError(err);
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-4 pt-[6vh] backdrop-blur-sm" onClick={onClose}>
-      <div className="card w-full max-w-xl p-6" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-2xl text-cream">Exportar cita</h2>
-          <button onClick={onClose} className="text-muted hover:text-cream">✕</button>
-        </div>
-
-        <div className="mb-4 flex gap-2">
-          {(Object.keys(FORMATS) as Array<keyof typeof FORMATS>).map((f) => (
-            <button key={f} onClick={() => setFormat(f)}
-              className={`rounded-lg border px-4 py-2 text-sm transition ${format === f ? "border-gold text-gold" : "border-border text-muted"}`}>
-              {FORMATS[f].label}
-            </button>
-          ))}
-        </div>
-
-        {/* Vista previa centrada */}
-        <div className="flex justify-center overflow-hidden" style={{ height: dims.h * previewScale }}>
-          <div style={{ transform: `scale(${previewScale})`, transformOrigin: "top center" }}>
-            <QuoteImage ref={cardRef} quote={quote} width={dims.w} height={dims.h} />
-          </div>
-        </div>
-
-        <button onClick={download} className="btn-gold mt-4 w-full">Descargar PNG</button>
-      </div>
-    </div>
-  );
-}
-
 /* ---------- Print-on-demand A4 (G19) ---------- */
 
 const DESIGNS = ["minimalista", "manuscrito", "brutalista", "cartel"] as const;
@@ -321,40 +257,3 @@ function PrintModal({ quote, onClose }: { quote: Quote; onClose: () => void }) {
     </div>
   );
 }
-
-/* ---------- Lienzo de la imagen de cita ---------- */
-
-import { forwardRef } from "react";
-
-const QuoteImage = forwardRef<HTMLDivElement, { quote: Quote; width: number; height: number }>(
-  function QuoteImage({ quote, width, height }, ref) {
-    return (
-      <div
-        ref={ref}
-        style={{
-          width,
-          height,
-          position: "relative",
-          background: "radial-gradient(circle at 30% 20%, #1a1a1a 0%, #0a0a0a 70%)",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          padding: "120px 100px",
-          boxSizing: "border-box",
-        }}
-      >
-        <div style={{ fontSize: 90, color: "#d4af37", fontFamily: "Playfair Display, serif", lineHeight: 1 }}>“</div>
-        <p style={{ fontSize: 64, color: "#f5f0e1", fontFamily: "Cormorant Garamond, serif", fontStyle: "italic", lineHeight: 1.35, margin: "20px 0" }}>
-          {quote.text}
-        </p>
-        <div style={{ marginTop: 40, fontSize: 36, color: "#8a8a82", fontFamily: "Inter, sans-serif" }}>
-          {quote.book_author && <div>— {quote.book_author}</div>}
-          {quote.book_title && <div style={{ fontStyle: "italic" }}>{quote.book_title}</div>}
-        </div>
-        <div style={{ position: "absolute", bottom: 80, left: 100, fontSize: 30, color: "#d4af37", fontFamily: "Inter, sans-serif" }}>
-          Libros nada más 😁
-        </div>
-      </div>
-    );
-  }
-);
