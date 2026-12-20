@@ -28,14 +28,15 @@ interface Provider {
  */
 function providers(): Provider[] {
   const list: Provider[] = [];
-  const baseUrl = GROK_CONFIG.BASE_URL;
+  const baseUrl = process.env.GROK_BASE_URL || GROK_CONFIG.BASE_URL;
+  const primaryModel = process.env.GROK_MODEL || GROK_CONFIG.MODEL;
   const key = process.env.GROK_API_KEY || process.env.GROQ_API_KEY;
   if (key && key !== "tu_api_key_aqui") {
-    list.push({ baseUrl, apiKey: key, model: GROK_CONFIG.MODEL, label: `principal (${GROK_CONFIG.MODEL})` });
+    list.push({ baseUrl, apiKey: key, model: primaryModel, label: `principal (${primaryModel})` });
     // Modelo de respaldo en la misma clave: en Groq el límite es POR modelo,
     // así que esto da capacidad extra sin configurar nada.
-    const fb = process.env.GROK_MODEL_FALLBACK || "llama-3.1-8b-instant";
-    if (fb && fb !== GROK_CONFIG.MODEL) {
+    const fb = process.env.GROK_MODEL_FALLBACK || "openai/gpt-oss-20b";
+    if (fb && fb !== primaryModel) {
       list.push({ baseUrl, apiKey: key, model: fb, label: `respaldo (${fb})` });
     }
   }

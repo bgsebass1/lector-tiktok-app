@@ -13,7 +13,7 @@
  */
 export const GROK_CONFIG = {
   BASE_URL: process.env.GROK_BASE_URL || "https://api.groq.com/openai/v1",
-  MODEL: process.env.GROK_MODEL || "llama-3.3-70b-versatile",
+  MODEL: process.env.GROK_MODEL || "openai/gpt-oss-120b",
   TIMEOUT_MS: 60000,
   MAX_TOKENS: 4000,
 };
