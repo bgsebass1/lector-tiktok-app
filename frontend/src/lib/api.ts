@@ -627,7 +627,7 @@ export async function request<T>(url: string, options?: RequestInit): Promise<T>
   const res = await fetch(API_BASE + url, { ...options, headers });
 
   if (!res.ok) {
-    if (res.status === 401 && auth && headers.get("Authorization") === auth && currentAuth() === auth) clearAuth();
+    if (res.status === 401 && (url === "/api/access" || url === "/api/session") && auth && headers.get("Authorization") === auth && currentAuth() === auth) clearAuth();
     let message = `Error ${res.status}`;
     try {
       const body = await res.json();

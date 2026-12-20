@@ -21,7 +21,7 @@ async function serve(req,env){
   if(!owner){
     if(!header.startsWith('Session ')||!path.startsWith('/api/'))return fail('Contraseña incorrecta',401)
     if(!await DB.prepare("SELECT 1 FROM sqlite_master WHERE name='device_sessions' AND type='table'").first())return fail('Sesión caducada',401)
-    if(!await context.run(DB,()=>checkSession(db,header,env.PLIEGO_PASSWORD)))return fail('Contraseña incorrecta',401)
+    if(!await context.run(DB,()=>checkSession(db,header,env.PLIEGO_PASSWORD,path==="/api/access")))return fail('Contraseña incorrecta',401)
     if(path==='/api/session'){
       if(method!=='DELETE')return fail('Se requiere la contraseña de Pliego.',401)
       await context.run(DB,()=>revokeSession(db,header,env.PLIEGO_PASSWORD))

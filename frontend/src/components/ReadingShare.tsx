@@ -1,3 +1,4 @@
+import ImageActions from "./ImageActions";
 import { useEffect, useRef, useState } from "react";
 import { cardText, drawCard, type ReadingCard } from "../lib/readingCard";
 
@@ -55,27 +56,18 @@ function SharePreview({ format, card }: { format: "historia" | "publicacion" | "
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
   }, [card, format]);
 
-  async function share() {
-    try {
-      const files = image && { files: [image.file] };
-      // Invoke directly in the tap handler to preserve iOS user activation.
-      await navigator.share(files && navigator.canShare?.(files) ? files : { text });
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") setStatus("El dispositivo no pudo abrir Compartir. Puedes guardar la imagen o copiar el texto.");
-    }
-  }
   async function copy() {
     try { await navigator.clipboard.writeText(text); setStatus("Texto copiado."); }
     catch { setManual(true); setStatus("Selecciona y copia el texto."); }
   }
   return <>
-    {image ? <img className="mx-auto mb-4 max-h-[48dvh] max-w-full rounded-xl" src={image.url} alt={text} /> :
+    {image ? <ImageActions {...image} alt={text} /> :
       <p className="py-6 text-center">{status ? card.title : "Preparando imagen…"}</p>}
     <div className="flex flex-wrap gap-2">
-      {typeof navigator.share === "function" && <button disabled={!image && !status} className="btn-gold" onClick={share}>
-        {image && navigator.canShare?.({ files: [image.file] }) ? "Compartir imagen" : "Compartir texto"}
-      </button>}
-      {image && <a href={image.url} download={image.file.name} className="btn-ghost">Guardar PNG</a>}
+      {typeof navigator.share === "function" && <button className="btn-ghost" onClick={() =>
+        navigator.share({ text }).catch(err => {
+          if (err.name !== "AbortError") setStatus("Puedes copiar el texto para compartirlo.");
+        })}>Compartir texto</button>}
       <button onClick={copy} className="btn-ghost">Copiar texto</button>
     </div>
     {image && format === "tarjeta" && <p className="mt-3 text-sm text-muted">Para una historia, coloca esta tarjeta transparente sobre tu foto en Instagram.</p>}
