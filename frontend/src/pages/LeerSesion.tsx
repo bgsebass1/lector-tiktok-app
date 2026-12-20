@@ -1,5 +1,5 @@
 import ReadingShare from "../components/ReadingShare";
-import { sessionCard, quoteCard, type ReadingCard } from "../lib/readingCard";
+import { dayCard, sessionCard, quoteCard, type ReadingCard } from "../lib/readingCard";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, type Book, type ReadingSession, type Highlight } from "../lib/api";
@@ -28,6 +28,7 @@ export default function LeerSesion() {
   const [sessions, setSessions] = useState<ReadingSession[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [showSave, setShowSave] = useState(false);
+  const [manualSession, setManualSession] = useState(false);
   const [showAnalyze, setShowAnalyze] = useState(false);
   const intervalRef = useRef<number | null>(null);
 
@@ -93,6 +94,8 @@ export default function LeerSesion() {
         </div>
       </div>
 
+      {!running && seconds === 0 && <button onClick={() => { setManualSession(true); setShowSave(true); }}
+        className="btn-ghost mt-3">Registrar lo que leí hoy</button>}
       {/* Highlights */}
       <div className="mt-8">
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -134,6 +137,7 @@ export default function LeerSesion() {
                   {s.note && <span className="italic"> · {s.note}</span>}
                 </span>
                 <button className="btn-ghost" onClick={() => setSharing(sessionCard(s, book?.cover_url))}>Compartir sesión</button>
+                <button className="btn-ghost" onClick={() => setSharing(dayCard(sessions, s, book?.cover_url))}>Compartir ese día</button>
               </div>
             ))}
           </div>
@@ -142,10 +146,11 @@ export default function LeerSesion() {
 
       {showSave && (
         <SaveSessionModal
+          manual={manualSession}
           minutes={Math.max(1, Math.round(seconds / 60))}
           bookId={id}
-          onClose={() => setShowSave(false)}
-          onSaved={() => { setShowSave(false); setSeconds(0); loadData(); api.readingStats().catch(() => {}); }}
+          onClose={() => { setManualSession(false); setShowSave(false); }}
+          onSaved={() => { setManualSession(false); setShowSave(false); setSeconds(0); loadData(); api.readingStats().catch(() => {}); }}
         />
       )}
 
@@ -317,14 +322,16 @@ function HighlightForm({ bookId, onSaved }: { bookId: number; onSaved: () => voi
 
 /* ---------- Modal: guardar sesión ---------- */
 
-function SaveSessionModal({ minutes, bookId, onClose, onSaved }: { minutes: number; bookId: number; onClose: () => void; onSaved: () => void }) {
+function SaveSessionModal({ minutes, manual, bookId, onClose, onSaved }: { manual: boolean; minutes: number; bookId: number; onClose: () => void; onSaved: () => void }) {
+  const [duration, setDuration] = useState(manual ? "" : String(minutes));
+  const validDuration = Number.isSafeInteger(+duration) && +duration > 0;
   const [pages, setPages] = useState("");
   const [note, setNote] = useState("");
 
   async function save() {
     try {
-      await api.createSession({ book_id: bookId, minutes, pages: pages ? Number(pages) : null, note: note.trim() || null });
-      notifyOk(`Sesión de ${minutes} min guardada.`);
+      await api.createSession({ book_id: bookId, minutes: +duration, pages: pages ? Number(pages) : null, note: note.trim() || null });
+      notifyOk(`Sesión de ${duration} min guardada.`);
       onSaved();
     } catch (err) {
       notifyGrokError(err);
@@ -334,13 +341,15 @@ function SaveSessionModal({ minutes, bookId, onClose, onSaved }: { minutes: numb
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 pt-[12vh] backdrop-blur-sm" onClick={onClose}>
       <div className="card w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-2xl text-cream">Sesión de {minutes} min</h2>
+        <h2 className="text-2xl text-cream">{manual ? "Mi lectura de hoy" : `Sesión de ${minutes} min`}</h2>
         <p className="mt-1 text-sm text-muted">Registra cuánto avanzaste.</p>
-        <input className="input mt-4" type="number" placeholder="Páginas leídas (opcional)" value={pages} onChange={(e) => setPages(e.target.value)} />
+        {manual && <label className="mt-3 block">Minutos de lectura<input className="input" type="number" min="1"
+          inputMode="numeric" value={duration} onChange={e => setDuration(e.target.value)} /></label>}
+        <input min="0" className="input mt-4" type="number" placeholder="Páginas leídas (opcional)" value={pages} onChange={(e) => setPages(e.target.value)} />
         <textarea className="input mt-3 min-h-[70px] resize-y" placeholder="¿Qué pensaste? (opcional)" value={note} onChange={(e) => setNote(e.target.value)} />
         <div className="mt-5 flex justify-end gap-3">
           <button onClick={onClose} className="btn-ghost">Descartar</button>
-          <button onClick={save} className="btn-gold">Guardar sesión</button>
+          <button disabled={!validDuration || (pages !== "" && (!Number.isSafeInteger(+pages) || +pages < 0))} onClick={save} className="btn-gold">Guardar sesión</button>
         </div>
       </div>
     </div>

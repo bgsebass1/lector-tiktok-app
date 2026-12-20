@@ -50,7 +50,7 @@ export default function Leer() {
         <h2 className="mb-3 text-2xl text-cream">Tu año de lectura</h2>
         <div className="card p-4">
           <ReadingHeatmap />
-          {sessions.length > 0 && <button className="btn-ghost mt-4" onClick={() => setSharing(weekCard(sessions))}>Compartir últimos 7 días</button>}
+          {sessions.length > 0 && <button className="btn-ghost mt-4" onClick={() => setSharing(weekCard(sessions, books))}>Compartir últimos 7 días</button>}
         </div>
       </div>
 

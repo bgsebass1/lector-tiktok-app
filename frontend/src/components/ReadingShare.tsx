@@ -3,7 +3,10 @@ import { cardText, drawCard, type ReadingCard } from "../lib/readingCard";
 
 export default function ReadingShare({ card, onClose }: { card: ReadingCard; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [story, setStory] = useState(true);
+  const [format, setFormat] = useState<"tarjeta" | "historia" | "publicacion">("tarjeta");
+  const [end, setEnd] = useState("");
+  const [total, setTotal] = useState("");
+  const valid = (!end && !total) || (Number.isSafeInteger(+end) && Number.isSafeInteger(+total) && +end > 0 && +end <= +total);
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -16,18 +19,27 @@ export default function ReadingShare({ card, onClose }: { card: ReadingCard; onC
         <h2 id="share-title" className="font-serif text-2xl">Compartir lectura</h2>
         <button className="btn-ghost" onClick={onClose} aria-label="Cerrar">✕</button>
       </header>
-      <div className="mb-4 flex gap-2">
-        {[true, false].map(value => <button key={String(value)} aria-pressed={story === value}
-          className={story === value ? "btn-gold" : "btn-ghost"} onClick={() => setStory(value)}>
-          {value ? "Historia · 9:16" : "Publicación · 4:5"}
+      <div className="mb-4 flex flex-wrap gap-2">
+        {(["tarjeta", "historia", "publicacion"] as const).map(value => <button key={value} aria-pressed={format === value}
+          className={format === value ? "btn-gold" : "btn-ghost"} onClick={() => setFormat(value)}>
+          {{ tarjeta: "Tarjeta", historia: "Historia · 9:16", publicacion: "Publicación · 4:5" }[value]}
         </button>)}
       </div>
-      <SharePreview key={String(story)} story={story} card={card} />
+      {card.metrics && <details className="mb-3">
+        <summary className="cursor-pointer text-sm text-muted">Añadir progreso del libro</summary>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label>Página final<input className="input" type="number" min="1" value={end} onChange={e => setEnd(e.target.value)} /></label>
+          <label>Total de páginas<input className="input" type="number" min="1" value={total} onChange={e => setTotal(e.target.value)} /></label>
+        </div>
+      </details>}
+      {valid ? <SharePreview key={[format, end, total].join("-")} format={format}
+        card={end ? { ...card, progress: { end: +end, total: +total } } : card} /> :
+        <p role="status">Indica la página final y el total del libro. La página final debe estar dentro del libro.</p>}
     </dialog>
   );
 }
 
-function SharePreview({ story, card }: { story: boolean; card: ReadingCard }) {
+function SharePreview({ format, card }: { format: "historia" | "publicacion" | "tarjeta"; card: ReadingCard }) {
   const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   const [status, setStatus] = useState("");
   const [manual, setManual] = useState(false);
@@ -35,13 +47,13 @@ function SharePreview({ story, card }: { story: boolean; card: ReadingCard }) {
   useEffect(() => {
     let active = true;
     let url = "";
-    drawCard(card, story).then(file => {
+    drawCard(card, format).then(file => {
       if (!active) return;
       url = URL.createObjectURL(file);
       setImage({ file, url });
     }).catch(() => { if (active) setStatus("La tarjeta no cabe o no se pudo generar. Puedes compartir el texto completo."); });
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
-  }, [card, story]);
+  }, [card, format]);
 
   async function share() {
     try {
@@ -66,6 +78,13 @@ function SharePreview({ story, card }: { story: boolean; card: ReadingCard }) {
       {image && <a href={image.url} download={image.file.name} className="btn-ghost">Guardar PNG</a>}
       <button onClick={copy} className="btn-ghost">Copiar texto</button>
     </div>
+    {image && format === "tarjeta" && <p className="mt-3 text-sm text-muted">Para una historia, coloca esta tarjeta transparente sobre tu foto en Instagram.</p>}
+    {image && navigator.clipboard?.write && typeof ClipboardItem !== "undefined" && <button className="btn-ghost mt-2" onClick={async () => {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": image.file })]);
+        setStatus("Tarjeta copiada. Abre tu historia en Instagram y pega la imagen.");
+      } catch { setStatus("No se pudo copiar la imagen. Puedes guardarla como PNG."); }
+    }}>Copiar imagen</button>}
     {manual && <textarea className="input mt-2" aria-label="Texto de la tarjeta" readOnly value={text} onFocus={e => e.target.select()} />}
     <p role="status" className="mt-2 text-sm text-muted">{status}</p>
   </>;

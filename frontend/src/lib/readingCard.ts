@@ -1,10 +1,12 @@
-import type { ReadingSession } from "./api";
+import type { Book, ReadingSession } from "./api";
 
 export interface ReadingCard {
   label: string;
   title: string;
   footer: string;
   cover?: string | null;
+  progress?: { end: number; total: number };
+  books?: { title: string; minutes: number; cover?: string | null }[];
   metrics?: [string, string][];
   days?: { name: string; minutes: number }[];
 }
@@ -36,32 +38,47 @@ export function sessionCard(s: ReadingSession, cover?: string | null): ReadingCa
   return { label: "Sesión de lectura", title: s.book_title || "Lectura", cover, metrics, footer: dateLabel(localDate(s.created_at)) };
 }
 
-export function weekCard(sessions: ReadingSession[], today = new Date()): ReadingCard {
+export function dayCard(sessions: ReadingSession[], selected: ReadingSession, cover?: string | null): ReadingCard {
+  const date = localDate(selected.created_at);
+  const rows = sessions.filter(row => row.book_id === selected.book_id &&
+    localDate(row.created_at).toDateString() === date.toDateString());
+  const minutes = rows.reduce((sum, row) => sum + row.minutes, 0);
+  const pages = rows.every(row => row.pages != null)
+    ? rows.reduce((sum, row) => sum + (row.pages ?? 0), 0) : null;
+  const card = sessionCard({ ...selected, minutes, pages }, cover);
+  return { ...card, label: "Lectura del día · " + dateLabel(date),
+    footer: rows.length === 1 ? "1 sesión" : rows.length + " sesiones" };
+}
+
+export function weekCard(sessions: ReadingSession[], library: Book[], today = new Date()): ReadingCard {
   const days = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(today);
     date.setDate(date.getDate() - 6 + i);
     return { date, name: date.toLocaleDateString("es", { weekday: "short" }), minutes: 0 };
   });
-  const books = new Map<string, number>();
+  const books = new Map<number | null, { title: string; minutes: number; cover?: string | null }>();
   for (const s of sessions) {
     const day = days.find(d => d.date.toDateString() === localDate(s.created_at).toDateString());
     if (!day) continue;
     day.minutes += s.minutes;
     const title = s.book_title || "Lectura sin libro";
-    books.set(title, (books.get(title) || 0) + s.minutes);
+    const book = books.get(s.book_id) ?? { title, minutes: 0, cover: library.find(b => b.id === s.book_id)?.cover_url };
+    book.minutes += s.minutes;
+    books.set(s.book_id, book);
   }
   const total = days.reduce((sum, day) => sum + day.minutes, 0);
   return {
     label: dateLabel(days[0].date) + " — " + dateLabel(today),
     title: total + " min de lectura",
     days,
-    footer: Array.from(books).sort((a, b) => b[1] - a[1]).map(([title, min]) => title + " · " + min + " min").join("\n"),
+    footer: "",
+    books: [...books.values()].sort((a, b) => b.minutes - a.minutes),
   };
 }
 
 export function cardText(card: ReadingCard) {
   return [card.label, card.title, card.metrics?.map(([v, k]) => v + " " + k).join(" · "),
-    card.days?.map(d => d.name + " " + d.minutes + " min").join(" · "), card.footer].filter(Boolean).join("\n");
+    card.days?.map(d => d.name + " " + d.minutes + " min").join(" · "), card.books?.map(b => b.title + " · " + b.minutes + " min").join("\n"), card.footer, card.progress && `Página ${card.progress.end} de ${card.progress.total}`].filter(Boolean).join("\n");
 }
 
 async function loadCover(url?: string | null): Promise<HTMLImageElement | null> {
@@ -77,28 +94,28 @@ async function loadCover(url?: string | null): Promise<HTMLImageElement | null> 
   });
 }
 
-export async function drawCard(card: ReadingCard, story: boolean): Promise<File> {
+export async function drawCard(card: ReadingCard, format: "historia" | "publicacion" | "tarjeta"): Promise<File> {
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
-  canvas.height = story ? 1920 : 1350;
+  canvas.height = format === "historia" ? 1920 : 1350;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Imagen no disponible");
-  const height = canvas.height;
+  const height = format === "tarjeta" ? 1920 : canvas.height;
   const bg = ctx.createLinearGradient(0, 0, 1080, height);
   bg.addColorStop(0, "#755740"); bg.addColorStop(.49, "#332b28"); bg.addColorStop(1, "#17171c");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 1080, height);
   const img = await loadCover(card.cover);
   const x = 112, width = 856;
-  function lines(text: string, size: number, serif: boolean) {
+  function lines(text: string, size: number, serif: boolean, available = width) {
     ctx!.font = size + (serif ? "px Georgia, serif" : "px sans-serif");
     const result: string[] = [];
     for (const p of text.split("\n")) {
       let line = "";
       for (const word of p.trim().split(/\s+/)) {
-        if (line && ctx!.measureText(line + " " + word).width > width) { result.push(line); line = ""; }
+        if (line && ctx!.measureText(line + " " + word).width > available) { result.push(line); line = ""; }
         for (const letter of (line ? " " : "") + word) {
-          if (ctx!.measureText(line + letter).width > width) { result.push(line); line = ""; }
+          if (ctx!.measureText(line + letter).width > available) { result.push(line); line = ""; }
           line += letter;
         }
       }
@@ -106,27 +123,51 @@ export async function drawCard(card: ReadingCard, story: boolean): Promise<File>
     }
     return result;
   }
-  let size = 76;
-  let heading = lines(card.title, size, true);
-  const footer = card.footer ? lines(card.footer, 32, false) : [];
-  const fixed = 285 + (img ? 170 : 0) + footer.length * 41 + (card.metrics ? 132 : 0) + (card.days ? 200 : 0);
-  while (fixed + heading.length * size * 1.18 > height - 100 && size > 30) {
-    size -= 2;
-    heading = lines(card.title, size, true);
+  const withBook = !card.days;
+  const coverWidth = card.metrics ? 145 : 225;
+  const coverHeight = coverWidth * 1.5;
+  const textX = withBook ? x + coverWidth + 44 : x;
+  const textWidth = width - (textX - x);
+  const footer = card.footer ? lines(card.footer, 30, false, textWidth) : [];
+  let size = card.metrics ? 51 : 55;
+  let heading = lines(card.title, size, true, textWidth);
+  function bodyHeight() {
+    return Math.max(withBook ? coverHeight : 0, 60 + heading.length * size * 1.18 + 20 + footer.length * 39);
   }
-  const box = fixed + heading.length * size * 1.18;
+  const bookRows = card.books ?? [];
+  const extra = bookRows.length * 92 + 106 + (card.metrics ? 164 : 0) + (card.days ? 200 : 0) + (card.progress ? 100 : 0);
+  while (extra + bodyHeight() > height - 100 && size > 26) {
+    size -= 2;
+    heading = lines(card.title, size, true, textWidth);
+  }
+  const box = Math.ceil(extra + bodyHeight());
   if (box > height - 100) throw new Error("Texto demasiado largo");
-  const top = (height - box) / 2;
-  ctx.fillStyle = "#191919";
-  ctx.beginPath(); ctx.roundRect(50, top, 980, box, 45); ctx.fill();
-  ctx.fillStyle = "#dfba8b"; ctx.font = "36px Georgia"; ctx.fillText("Pliego", x, top + 78);
-  ctx.textAlign = "right"; ctx.font = "28px sans-serif"; ctx.fillText(card.label, 968, top + 78);
-  ctx.textAlign = "left"; ctx.fillStyle = "#594e45"; ctx.fillRect(x, top + 114, width, 2);
-  let y = top + 162;
-  if (img) { ctx.drawImage(img, x, y, Math.min(200, 145 * img.width / img.height), 145); y += 170; }
-  ctx.textBaseline = "top"; ctx.fillStyle = "#fff3e2"; ctx.font = size + "px Georgia, serif";
-  for (const line of heading) { ctx.fillText(line, x, y); y += size * 1.18; }
-  y += 35;
+  if (format === "tarjeta") canvas.height = box + 32;
+  const top = (canvas.height - box) / 2;
+  ctx.fillStyle = "#1a1918";
+  ctx.beginPath(); ctx.roundRect(50, top, 980, box, 38); ctx.fill();
+  const bodyTop = top + 48;
+  if (withBook) {
+    if (img) {
+      const scale = Math.min(coverWidth / img.width, coverHeight / img.height);
+      ctx.drawImage(img, x + (coverWidth - img.width * scale) / 2, bodyTop, img.width * scale, img.height * scale);
+    } else {
+      ctx.fillStyle = "#714c42"; ctx.fillRect(x, bodyTop, coverWidth, coverHeight);
+      ctx.fillStyle = "#dfba8b"; ctx.fillRect(x + 12, bodyTop, 3, coverHeight);
+      ctx.font = "italic 34px Georgia"; ctx.fillText("Pliego", x + 26, bodyTop + coverHeight * .55);
+    }
+  }
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#d0b992"; ctx.font = "28px sans-serif"; ctx.fillText(card.label, textX, bodyTop, textWidth);
+  let y = bodyTop + 60;
+  ctx.fillStyle = "#fff3e2"; ctx.font = size + "px Georgia, serif";
+  for (const line of heading) { ctx.fillText(line, textX, y); y += size * 1.18; }
+  y += 20; ctx.fillStyle = "#cdc6bd"; ctx.font = "30px sans-serif";
+  for (const line of footer) { ctx.fillText(line, textX, y); y += 39; }
+  y = bodyTop + bodyHeight() + 24;
+  if (card.metrics || card.days) {
+    ctx.fillStyle = "#51483f"; ctx.fillRect(x, y, width, 2); y += 30;
+  }
   if (card.metrics) {
     card.metrics.forEach(([v, k], i) => {
       const left = x + i * width / card.metrics!.length;
@@ -146,9 +187,23 @@ export async function drawCard(card: ReadingCard, story: boolean): Promise<File>
     });
     y += 200;
   }
-  ctx.fillStyle = "#cdc6bd"; ctx.font = "32px sans-serif";
-  for (const line of footer) { ctx.fillText(line, x, y); y += 41; }
+  const thumbnails = await Promise.all(bookRows.map(b => loadCover(b.cover)));
+  bookRows.forEach((book, i) => {
+    const thumb = thumbnails[i];
+    if (thumb) ctx.drawImage(thumb, x, y, 48, 72);
+    else { ctx.fillStyle = "#714c42"; ctx.fillRect(x, y, 48, 72); }
+    ctx.font = "32px sans-serif"; ctx.fillStyle = "#fff3e2";
+    ctx.fillText(book.title, x + 72, y + 16, width - 270);
+    ctx.textAlign = "right"; ctx.fillText(book.minutes + " min", x + width, y + 16); ctx.textAlign = "left";
+    y += 92;
+  });
+  if (card.progress) {
+    const { end, total } = card.progress;
+    ctx.fillStyle = "#4d4741"; ctx.fillRect(x, y, width, 8);
+    ctx.fillStyle = "#dfba8b"; ctx.fillRect(x, y, width * end / total, 8);
+    ctx.font = "28px sans-serif"; ctx.fillText(`Página ${end} de ${total}`, x, y + 25);
+  }
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("Imagen no disponible");
-  return new File([blob], "pliego-" + (story ? "historia" : "publicacion") + ".png", { type: "image/png" });
+  return new File([blob], "pliego-" + format + ".png", { type: "image/png" });
 }
