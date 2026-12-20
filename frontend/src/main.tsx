@@ -11,20 +11,23 @@ initTheme();
 import { openSession, currentAuth, request } from "./lib/api";
 function LibraryGate() {
   const [ready, setReady] = React.useState(false);
-  const [message, setMessage] = React.useState("Abriendo biblioteca…");
+  const [message, setMessage] = React.useState("");
+  const [sending, setSending] = React.useState(false);
+  const [visible, setVisible] = React.useState(false);
   const [busy, setBusy] = React.useState(true);
   const [attempt, retry] = React.useReducer(n => n + 1, 0);
   React.useEffect(() => {
     setBusy(true);
     let active = true;
-    const lock = () => { setReady(false); setMessage("Escribe tu contraseña para abrir Pliego."); };
+    const lock = () => { setReady(false); setMessage(""); };
     const storage = (e: StorageEvent) => {
       if ((!e.key || e.key === "pliego.deviceSession") && !currentAuth()) lock();
     };
     window.addEventListener("pliego-locked", lock);
     window.addEventListener("storage", storage);
+    const saved = currentAuth();
     request("/api/access").then(() => { if (active) setReady(true); })
-      .catch(e => { if (active) setMessage(e.message); })
+      .catch(() => { if (active && saved && !currentAuth()) setMessage("Tu sesión caducó. Vuelve a entrar."); })
       .finally(() => { if (active) setBusy(false); });
     return () => {
       active = false;
@@ -45,30 +48,53 @@ function LibraryGate() {
       </div>
     </main>
   );
-  return <main style={{minHeight:"100dvh",background:"#191c19",color:"#f4efde",display:"grid",placeItems:"center",padding:24}}>
-    <form style={{width:"100%",maxWidth:360}} onSubmit={async e=>{
-      e.preventDefault();
-      if (busy) return;
-      const data = new FormData(e.currentTarget);
-      setBusy(true);
-      try {
-        await openSession(String(data.get("password") || "").trim(), data.has("remember"));
-        await request("/api/access");
-        setReady(true);
-      } catch (err) {
-        setMessage(err instanceof Error ? err.message : "No se pudo abrir Pliego.");
-      } finally { setBusy(false); }
-    }}>
-      <h1 style={{font:"48px Georgia, serif"}}>Pliego</h1>
-      <p role="status" style={{margin:"18px 0"}}>{message}</p>
-      <input type="text" className="sr-only" autoComplete="username" name="username" value="Pliego" readOnly />
-      <input required type="password" autoComplete="current-password" name="password" aria-label="Contraseña" placeholder="Contraseña" style={{padding:14,width:"100%",borderRadius:8,color:"#151715",background:"white"}} />
-      <label style={{display:"flex",alignItems:"center",gap:10,marginTop:16}}>
-        <input type="checkbox" name="remember" defaultChecked /> Mantener mi sesión iniciada en este dispositivo
-      </label>
-      <button disabled={busy} style={{background:"#dfca98",color:"#191c19",width:"100%",marginTop:12,padding:14,borderRadius:8}}>Abrir mi biblioteca</button>
-    </form>
-  </main>;
+  return (
+    <main className="library-login grid min-h-[100dvh] place-items-center px-6 py-12">
+      <form className="w-full max-w-sm" onSubmit={async e => {
+        e.preventDefault();
+        if (sending) return;
+        const data = new FormData(e.currentTarget);
+        const password = String(data.get("password") ?? "");
+        if (!password.trim()) {
+          setMessage("Escribe la contraseña de tu biblioteca.");
+          return;
+        }
+        setSending(true);
+        setMessage("");
+        try {
+          await openSession(password.trim(), data.has("remember"));
+          setReady(true);
+        } catch (err) {
+          setMessage(err instanceof TypeError ? "No se pudo conectar. Revisa tu conexión e inténtalo de nuevo." :
+            err instanceof Error ? err.message : "No se pudo abrir Pliego.");
+        } finally { setSending(false); }
+      }}>
+        <div className="mb-10 text-center">
+          <img src="/logo.svg" alt="" className="mx-auto h-20 w-20" />
+          <h1 className="mt-2 font-serif text-6xl tracking-tight">Pliego</h1>
+          <p className="mt-3 text-sm text-cream/70">Tu biblioteca personal</p>
+        </div>
+        <input type="text" className="sr-only" autoComplete="username" name="username" value="Pliego" readOnly />
+        <label htmlFor="library-key" className="text-sm font-medium">Contraseña</label>
+        <div className="mt-2 flex items-center rounded-2xl border border-cream/20 bg-surface focus-within:border-gold">
+          <input required id="library-key" type={visible ? "text" : "password"} autoComplete="current-password"
+            autoCapitalize="none" spellCheck={false} name="password" placeholder="Tu contraseña"
+            className="min-w-0 flex-1 bg-transparent p-4 text-base outline-none"
+            onInput={() => setMessage("")} />
+          <button type="button" className="p-4 text-sm text-gold" aria-pressed={visible}
+            onClick={() => setVisible(!visible)}>{visible ? "Ocultar" : "Mostrar"}</button>
+        </div>
+        {message && <p role="alert" className="mt-3 text-sm text-cream">{message}</p>}
+        <label className="my-4 flex min-h-11 items-center justify-between gap-3 text-sm">
+          Mantener mi sesión iniciada
+          <input type="checkbox" name="remember" defaultChecked className="library-switch" />
+        </label>
+        <button disabled={sending} className="btn-gold w-full !rounded-2xl !py-4">
+          {sending ? "Abriendo…" : "Abrir mi biblioteca"}
+        </button>
+      </form>
+    </main>
+  );
 }
 
 // Montamos la app dentro de <BrowserRouter> para tener navegación por rutas.

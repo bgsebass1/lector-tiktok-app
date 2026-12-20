@@ -44,7 +44,8 @@ await assert.rejects(importEmpty(DB,data))
 await assert.rejects(verify(DB,corrupt))
 assert.equal((await request('/migration/verify','POST',payload)).status,200)
 assert.deepEqual(JSON.parse(JSON.stringify((await backup(DB)).data)),data)
-const {token} = await (await request('/api/session','POST')).json()
+assert.equal((await request('/api/session','POST',{password:'incorrecta'},'')).status,401)
+const {token} = await (await request('/api/session','POST',{password:env.PLIEGO_PASSWORD},'')).json()
 const deviceRequest = (path, method='GET') => worker.fetch(new Request('https://example.test'+path, {
   method, headers: {Authorization:'Session '+token}
 }), env)
