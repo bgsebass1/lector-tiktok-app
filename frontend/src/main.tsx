@@ -13,7 +13,9 @@ function LibraryGate() {
   const [ready, setReady] = React.useState(false);
   const [message, setMessage] = React.useState("Abriendo biblioteca…");
   const [busy, setBusy] = React.useState(true);
+  const [attempt, retry] = React.useReducer(n => n + 1, 0);
   React.useEffect(() => {
+    setBusy(true);
     let active = true;
     const lock = () => { setReady(false); setMessage("Escribe tu contraseña para abrir Pliego."); };
     const storage = (e: StorageEvent) => {
@@ -29,8 +31,20 @@ function LibraryGate() {
       window.removeEventListener("pliego-locked", lock);
       window.removeEventListener("storage", storage);
     };
-  }, []);
+  }, [attempt]);
   if (ready) return <App />;
+  if (busy || currentAuth()) return (
+    <main className="grid min-h-[100dvh] place-items-center bg-carbon p-6 text-center text-cream">
+      <div>
+        <img src="/logo.svg" alt="" className="mx-auto h-16 w-16" />
+        <h1 className="my-4 font-serif text-4xl">Pliego</h1>
+        {busy ? <p role="status">Abriendo biblioteca…</p> : <>
+          <p role="status">No se pudo conectar con tu biblioteca. Tu sesión sigue guardada.</p>
+          <button className="btn-gold mt-4" onClick={retry}>Reintentar</button>
+        </>}
+      </div>
+    </main>
+  );
   return <main style={{minHeight:"100dvh",background:"#191c19",color:"#f4efde",display:"grid",placeItems:"center",padding:24}}>
     <form style={{width:"100%",maxWidth:360}} onSubmit={async e=>{
       e.preventDefault();
@@ -47,9 +61,10 @@ function LibraryGate() {
     }}>
       <h1 style={{font:"48px Georgia, serif"}}>Pliego</h1>
       <p role="status" style={{margin:"18px 0"}}>{message}</p>
-      <input type="password" autoComplete="current-password" name="password" aria-label="Contraseña" placeholder="Contraseña" style={{padding:14,width:"100%",borderRadius:8,color:"#151715",background:"white"}} />
+      <input type="text" className="sr-only" autoComplete="username" name="username" value="Pliego" readOnly />
+      <input required type="password" autoComplete="current-password" name="password" aria-label="Contraseña" placeholder="Contraseña" style={{padding:14,width:"100%",borderRadius:8,color:"#151715",background:"white"}} />
       <label style={{display:"flex",alignItems:"center",gap:10,marginTop:16}}>
-        <input type="checkbox" name="remember" defaultChecked /> Recordarme 30 días en este dispositivo
+        <input type="checkbox" name="remember" defaultChecked /> Mantener mi sesión iniciada en este dispositivo
       </label>
       <button disabled={busy} style={{background:"#dfca98",color:"#191c19",width:"100%",marginTop:12,padding:14,borderRadius:8}}>Abrir mi biblioteca</button>
     </form>

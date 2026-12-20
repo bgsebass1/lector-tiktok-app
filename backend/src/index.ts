@@ -67,7 +67,7 @@ app.use(async (req, res, next) => {
       res.json(await issueSession(db, password));
       return;
     }
-    if (await checkSession(db, header, password)) {
+    if (await checkSession(db, header, password, req.path === "/api/access")) {
       if (req.path === "/api/session" && req.method === "DELETE") {
         await revokeSession(db, header, password);
         res.json({ ok: true });

@@ -22,11 +22,19 @@ export async function issueSession(store: SessionStore, password: string) {
   return { token };
 }
 
-export async function checkSession(store: SessionStore, header: string, password: string) {
+export async function checkSession(store: SessionStore, header: string, password: string, renew = false) {
   const match = /^Session ([a-f0-9]{64})$/.exec(header);
   if (!match) return false;
-  return Boolean(await store.prepare("SELECT 1 FROM device_sessions WHERE id = ? AND expires_at > ?")
-    .get(sessionId(match[1], password), Date.now()));
+  const id = sessionId(match[1], password);
+  const now = Date.now();
+  const session = await store.prepare("SELECT expires_at FROM device_sessions WHERE id = ? AND expires_at > ?")
+    .get(id, now) as { expires_at: number } | undefined;
+  if (!session) return false;
+  if (renew && session.expires_at < now + 29 * 86400000) {
+    await store.prepare("UPDATE device_sessions SET expires_at = ? WHERE id = ? AND expires_at > ?")
+      .run(now + 30 * 86400000, id, now);
+  }
+  return true;
 }
 
 export async function revokeSession(store: SessionStore, header: string, password: string) {

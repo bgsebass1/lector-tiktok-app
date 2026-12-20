@@ -1,6 +1,7 @@
+import ImageActions from "../components/ImageActions";
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { toPng } from "html-to-image";
+import { toBlob } from "html-to-image";
 import { api, type Book } from "../lib/api";
 import { notifyError } from "../lib/notify";
 
@@ -33,14 +34,16 @@ export default function Wrapped() {
     { big: "Tu estilo", small: `se parece al de ${topAuthor}` },
   ];
 
+  const [image, setImage] = useState<{file: File; url: string} | null>(null);
+  useEffect(() => () => { if (image) URL.revokeObjectURL(image.url); }, [image]);
+
   async function share() {
     if (!posterRef.current) return;
     try {
-      const url = await toPng(posterRef.current, { pixelRatio: 3, backgroundColor: "#0a0a0a" });
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `pliego-wrapped-${year}.png`;
-      a.click();
+      const blob = await toBlob(posterRef.current, { pixelRatio: 3, backgroundColor: "#0a0a0a" });
+      if (!blob) throw new Error("No se pudo preparar la imagen.");
+      const file = new File([blob], `pliego-wrapped-${year}.png`, { type: "image/png" });
+      setImage({ file, url: URL.createObjectURL(file) });
     } catch (e) {
       notifyError(e);
     }
@@ -70,6 +73,10 @@ export default function Wrapped() {
           ) : (
             <motion.div key="poster" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full">
               {/* Póster 9:16 para compartir */}
+              {image ? <div className="max-h-[82dvh] overflow-auto">
+                <ImageActions {...image} alt={`Mi lectura de ${year}`} />
+                <button className="btn-ghost" onClick={() => setImage(null)}>Volver</button>
+              </div> : <>
               <div ref={posterRef} className="mx-auto flex aspect-[9/16] w-[260px] flex-col justify-between rounded-xl border border-gold/30 bg-carbon p-6">
                 <div>
                   <div className="text-sm uppercase tracking-widest text-gold">Pliego · {year}</div>
@@ -85,6 +92,7 @@ export default function Wrapped() {
                 <div className="font-serif italic text-gold">“Leer poco a poco, pero todos los días.”</div>
               </div>
               <button onClick={share} className="btn-gold mx-auto mt-6 block">📷 Compartir como imagen</button>
+              </>}
             </motion.div>
           )}
         </AnimatePresence>

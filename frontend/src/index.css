@@ -142,3 +142,9 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgb(var(--muted));
 }
+
+.pliego-export {
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
