@@ -148,3 +148,37 @@
   -webkit-user-select: auto;
   user-select: auto;
 }
+
+.library-login {
+  background: radial-gradient(ellipse at 50% 12%, rgb(var(--gold) / .13), transparent 58%);
+  padding-block: max(2rem, env(safe-area-inset-top)) max(2rem, env(safe-area-inset-bottom));
+}
+
+.library-switch {
+  appearance: none;
+  width: 48px;
+  height: 28px;
+  border-radius: 24px;
+  background: rgb(var(--muted) / .45);
+  transition: background .15s;
+}
+.library-switch:checked { background: rgb(var(--gold)); }
+.library-switch::before {
+  content: "";
+  display: block;
+  margin: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px #0003;
+  transition: transform .15s;
+}
+.library-switch:checked::before { transform: translateX(20px); }
+
+@media (max-width: 767px) {
+  .input { font-size: 16px; }
+  .btn-gold, .btn-ghost { min-height: 44px; border-radius: 12px; }
+  .card { border-radius: 18px; }
+  button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+}

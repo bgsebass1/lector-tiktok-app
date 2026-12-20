@@ -15,9 +15,11 @@ export default function MobileHeader({ onOpenSearch }: { onOpenSearch: () => voi
         <button
           onClick={onOpenSearch}
           aria-label="Buscar"
-          className="flex h-11 w-11 items-center justify-center rounded-lg border border-border text-muted transition hover:border-gold hover:text-gold"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-cream transition hover:border-gold hover:text-gold"
         >
-          🔍
+          <svg aria-hidden width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+          </svg>
         </button>
         <NavLink
           to="/settings"

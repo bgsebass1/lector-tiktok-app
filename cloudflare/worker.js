@@ -13,11 +13,16 @@ async function serve(req,env){
   if(path==='/api/health')return Response.json({status:'ok',configured:!!env.DB&&!!env.PLIEGO_PASSWORD})
   if(!env.DB||!(env.PLIEGO_PASSWORD?.length>=16))return fail('Configuración pendiente',503)
   const DB=env.DB, header=req.headers.get('Authorization')||''
-  const owner=timingSafeEqual(digest(header),digest('Bearer '+env.PLIEGO_PASSWORD))
-  if(path==='/api/session'&&method==='POST'&&owner){
+  const login=path==='/api/session'&&method==='POST'
+  const credentials=login ? await req.json().catch(()=>null) : null
+  const owner=typeof credentials?.password==='string'
+    ? timingSafeEqual(digest(credentials.password),digest(env.PLIEGO_PASSWORD))
+    : timingSafeEqual(digest(header),digest('Bearer '+env.PLIEGO_PASSWORD))
+  if(login&&owner){
     await DB.prepare(sessionSchema).run()
     return Response.json(await context.run(DB,()=>issueSession(db,env.PLIEGO_PASSWORD)))
   }
+  if(login)return fail('Contraseña incorrecta',401)
   if(!owner){
     if(!header.startsWith('Session ')||!path.startsWith('/api/'))return fail('Contraseña incorrecta',401)
     if(!await DB.prepare("SELECT 1 FROM sqlite_master WHERE name='device_sessions' AND type='table'").first())return fail('Sesión caducada',401)
