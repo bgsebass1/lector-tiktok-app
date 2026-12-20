@@ -1,3 +1,5 @@
+import ReadingShare from "../components/ReadingShare";
+import { sessionCard, weekCard, type ReadingCard } from "../lib/readingCard";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type Book, type ReadingStats, type ReadingSession } from "../lib/api";
@@ -18,12 +20,13 @@ export default function Leer() {
   const [books, setBooks] = useState<Book[]>([]);
   const [stats, setStats] = useState<ReadingStats | null>(null);
   const [sessions, setSessions] = useState<ReadingSession[]>([]);
+  const [sharing, setSharing] = useState<ReadingCard | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
     api.listBooks().then(setBooks).catch(() => {});
     api.readingStats().then(setStats).catch(() => {});
-    api.listSessions().then((s) => setSessions(s.slice(0, 8))).catch(() => {});
+    api.listSessions().then(setSessions).catch(() => {});
   }, []);
 
   return (
@@ -32,6 +35,8 @@ export default function Leer() {
         <h1 className="text-4xl text-cream">Leer</h1>
         <p className="mt-1 text-muted">Cronometra tu lectura y guarda lo que descubres.</p>
       </div>
+
+      {sharing && <ReadingShare card={sharing} onClose={() => setSharing(null)} />}
 
       {/* Stats */}
       <div className="mb-6 grid grid-cols-3 gap-3">
@@ -45,6 +50,7 @@ export default function Leer() {
         <h2 className="mb-3 text-2xl text-cream">Tu año de lectura</h2>
         <div className="card p-4">
           <ReadingHeatmap />
+          {sessions.length > 0 && <button className="btn-ghost mt-4" onClick={() => setSharing(weekCard(sessions, books))}>Compartir últimos 7 días</button>}
         </div>
       </div>
 
@@ -74,12 +80,13 @@ export default function Leer() {
         <div className="mt-10">
           <h2 className="mb-3 text-2xl text-cream">Sesiones recientes</h2>
           <div className="space-y-2">
-            {sessions.map((s) => (
-              <div key={s.id} className="card flex items-center justify-between gap-3 p-3 text-sm">
+            {sessions.slice(0, 8).map((s) => (
+              <div key={s.id} className="card flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
                 <span className="text-cream">{s.book_title ?? "Lectura"}</span>
                 <span className="text-muted">
                   {fmtMin(s.minutes)}{s.pages ? ` · ${s.pages} pp` : ""} · {s.created_at.slice(0, 10)}
                 </span>
+                <button className="btn-ghost" onClick={() => setSharing(sessionCard(s, books.find(b => b.id === s.book_id)?.cover_url))}>Compartir sesión</button>
               </div>
             ))}
           </div>
