@@ -4,12 +4,14 @@
  * Estrategias:
  *   - Navegaciones (HTML)      -> network-first con fallback al shell cacheado (offline).
  *   - /api/*                   -> solo red para respetar el cierre de sesión.
- *   - Carátulas de Open Library-> stale-while-revalidate.
+ *   - Carátulas de Open Library-> stale-while-revalidate separando modo CORS (Canvas)
+ *                                 del modo no-cors (<img>), evitando respuestas opacas en Canvas.
  *   - Resto de assets propios  -> cache-first.
  */
-const VERSION = "pliego-v3";
+const VERSION = "pliego-v4";
 const STATIC = `static-${VERSION}`;
 const COVERS = `covers-${VERSION}`;
+const COVERS_CORS = `covers-cors-${VERSION}`;
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -36,7 +38,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.hostname.includes("openlibrary.org")) {
-    event.respondWith(staleWhileRevalidate(request, COVERS));
+    const bucket = request.mode === "cors" ? COVERS_CORS : COVERS;
+    event.respondWith(staleWhileRevalidate(request, bucket));
     return;
   }
   if (url.origin === self.location.origin) {

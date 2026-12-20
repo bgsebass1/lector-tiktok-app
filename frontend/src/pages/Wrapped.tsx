@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toBlob } from "html-to-image";
 import { api, type Book } from "../lib/api";
 import { notifyError } from "../lib/notify";
+import { useSafeBack } from "../lib/navigation";
 
 /** EL DIARIO DE LECTURA — REVISIÓN ANUAL (G14), estilo Wrapped. */
 export default function Wrapped() {
@@ -12,6 +13,7 @@ export default function Wrapped() {
   const [streak, setStreak] = useState(0);
   const [i, setI] = useState(0);
   const posterRef = useRef<HTMLDivElement>(null);
+  const safeBack = useSafeBack("/");
 
   const year = new Date().getFullYear();
 
@@ -34,7 +36,7 @@ export default function Wrapped() {
     { big: "Tu estilo", small: `se parece al de ${topAuthor}` },
   ];
 
-  const [image, setImage] = useState<{file: File; url: string} | null>(null);
+  const [image, setImage] = useState<{ file: File; url: string } | null>(null);
   useEffect(() => () => { if (image) URL.revokeObjectURL(image.url); }, [image]);
 
   async function share() {
@@ -53,46 +55,65 @@ export default function Wrapped() {
   const total = slides.length + 1;
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-carbon px-6">
-      {/* Progreso */}
-      <div className="absolute left-0 right-0 top-3 flex gap-1 px-4">
+    <div className="fullscreen-safe fixed inset-0 z-[100] flex flex-col items-center justify-center bg-carbon">
+      {/* Progreso respetando safe-area-inset-top */}
+      <div
+        className="absolute left-0 right-0 flex gap-1 px-4"
+        style={{ top: "max(0.75rem, calc(env(safe-area-inset-top, 0px) + 0.5rem))" }}
+      >
         {Array.from({ length: total }).map((_, j) => (
           <span key={j} className={`h-1 flex-1 rounded-full ${j <= i ? "bg-gold" : "bg-border"}`} />
         ))}
       </div>
-      <button onClick={() => history.back()} className="absolute right-4 top-6 text-sm text-muted hover:text-cream">✕</button>
+      <button
+        type="button"
+        onClick={safeBack}
+        aria-label="Cerrar resumen anual"
+        style={{ top: "max(1.5rem, calc(env(safe-area-inset-top, 0px) + 1.1rem))" }}
+        className="absolute right-3 flex h-11 w-11 items-center justify-center rounded-full text-base text-muted transition active:bg-surface hover:text-cream"
+      >
+        ✕
+      </button>
 
-      <div className="w-full max-w-md flex-1 flex items-center justify-center" onClick={() => !isPoster && setI((v) => v + 1)}>
+      <div className="flex w-full max-w-md flex-1 items-center justify-center" onClick={() => !isPoster && setI((v) => v + 1)}>
         <AnimatePresence mode="wait">
           {!isPoster ? (
             <motion.div key={i} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.05 }} className="cursor-pointer text-center">
-              <div className="font-display text-6xl leading-tight text-cream">{slides[i].big}</div>
+              <div className="font-display text-5xl leading-tight text-cream sm:text-6xl">{slides[i].big}</div>
               <div className="mt-4 font-serif text-xl text-muted">{slides[i].small}</div>
               <div className="mt-10 text-xs text-muted">toca para continuar</div>
             </motion.div>
           ) : (
             <motion.div key="poster" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full">
               {/* Póster 9:16 para compartir */}
-              {image ? <div className="max-h-[82dvh] overflow-auto">
-                <ImageActions {...image} alt={`Mi lectura de ${year}`} />
-                <button className="btn-ghost" onClick={() => setImage(null)}>Volver</button>
-              </div> : <>
-              <div ref={posterRef} className="mx-auto flex aspect-[9/16] w-[260px] flex-col justify-between rounded-xl border border-gold/30 bg-carbon p-6">
-                <div>
-                  <div className="text-sm uppercase tracking-widest text-gold">Pliego · {year}</div>
-                  <div className="mt-6 font-display text-4xl text-cream">{yearBooks.length} libros</div>
-                  <div className="mt-1 font-serif text-muted">{Math.floor(minutes / 60)}h de lectura</div>
+              {image ? (
+                <div className="max-h-[82dvh] overflow-y-auto overscroll-contain">
+                  <ImageActions {...image} alt={`Mi lectura de ${year}`} />
+                  <button type="button" className="btn-ghost w-full" onClick={() => setImage(null)}>
+                    Volver al póster
+                  </button>
                 </div>
-                <div>
-                  <div className="text-xs uppercase tracking-wide text-muted">Top del año</div>
-                  {top5.map((b, k) => (
-                    <div key={b.id} className="mt-1 truncate font-serif text-cream">{k + 1}. {b.title}</div>
-                  ))}
-                </div>
-                <div className="font-serif italic text-gold">“Leer poco a poco, pero todos los días.”</div>
-              </div>
-              <button onClick={share} className="btn-gold mx-auto mt-6 block">📷 Compartir como imagen</button>
-              </>}
+              ) : (
+                <>
+                  <div ref={posterRef} className="mx-auto flex aspect-[9/16] w-[260px] flex-col justify-between rounded-xl border border-gold/30 bg-carbon p-6">
+                    <div>
+                      <div className="text-sm uppercase tracking-widest text-gold">Pliego · {year}</div>
+                      <div className="mt-6 font-display text-4xl text-cream">{yearBooks.length} libros</div>
+                      <div className="mt-1 font-serif text-muted">{Math.floor(minutes / 60)}h de lectura</div>
+                    </div>
+                    <div>
+                      <div className="text-xs uppercase tracking-wide text-muted">Top del año</div>
+                      {top5.map((b, k) => (
+                        <div key={b.id} className="mt-1 truncate font-serif text-cream">{k + 1}. {b.title}</div>
+                      ))}
+                    </div>
+                    <div className="font-serif italic text-gold">“Leer poco a poco, pero todos los días.”</div>
+                  </div>
+                  <button type="button" onClick={share} className="btn-gold mx-auto mt-6 block">
+                    📷 Compartir como imagen
+                  </button>
+                </>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

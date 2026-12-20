@@ -66,7 +66,7 @@ export default function DailyRitual() {
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-carbon/95 px-6 backdrop-blur"
+          className="fullscreen-safe fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-carbon/95 backdrop-blur"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -97,13 +97,12 @@ export default function DailyRitual() {
                 onChange={(e) => setIntention(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && close()}
                 placeholder="Hoy quiero…"
-                autoFocus
                 className="input mt-2"
               />
             </div>
 
-            <button onClick={close} className="btn-gold mt-6 w-full">Comenzar el día</button>
-            <button onClick={close} className="mt-3 text-sm text-muted hover:text-cream">Saltar</button>
+            <button type="button" onClick={close} className="btn-gold mt-6 w-full">Comenzar el día</button>
+            <button type="button" onClick={close} className="mt-2 min-h-[44px] px-4 text-sm text-muted hover:text-cream">Saltar</button>
           </motion.div>
         </motion.div>
       )}

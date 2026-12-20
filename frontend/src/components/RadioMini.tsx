@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRadio } from "../lib/radio";
 
-/** Mini-controles flotantes de la radio (persisten en toda la app). */
+/** Mini-controles flotantes de la radio (persisten en toda la app y respetan safe-area-inset-bottom). */
 export default function RadioMini() {
   const { current, playing, toggle, stop } = useRadio();
   const navigate = useNavigate();
@@ -23,14 +23,32 @@ export default function RadioMini() {
   if (!current) return null;
 
   return (
-    <div className="fixed bottom-20 right-3 z-40 flex items-center gap-2 rounded-full border border-border bg-surface/95 px-3 py-2 shadow-xl backdrop-blur md:bottom-4">
-      <button onClick={toggle} className="text-lg" title={playing ? "Pausar (espacio)" : "Reproducir (espacio)"}>
+    <div className="mobile-floating-bottom fixed right-3 z-40 flex items-center gap-1 rounded-full border border-border bg-surface/95 px-2 py-1 shadow-xl backdrop-blur-md">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={playing ? "Pausar radio" : "Reproducir radio"}
+        className="flex h-10 w-10 items-center justify-center rounded-full text-base text-cream transition active:scale-95 hover:text-gold"
+        title={playing ? "Pausar (espacio)" : "Reproducir (espacio)"}
+      >
         {playing ? "⏸" : "▶"}
       </button>
-      <button onClick={() => navigate("/radio")} className="max-w-[120px] truncate text-sm text-cream">
+      <button
+        type="button"
+        onClick={() => navigate("/radio")}
+        className="max-w-[130px] truncate px-1.5 py-2 text-sm text-cream transition hover:text-gold"
+      >
         {current.emoji} {current.name}
       </button>
-      <button onClick={stop} className="text-muted hover:text-rose-400" title="Apagar">✕</button>
+      <button
+        type="button"
+        onClick={stop}
+        aria-label="Apagar radio"
+        className="flex h-10 w-10 items-center justify-center rounded-full text-muted transition active:scale-95 hover:text-rose-400"
+        title="Apagar"
+      >
+        ✕
+      </button>
     </div>
   );
 }

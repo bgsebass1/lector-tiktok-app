@@ -59,7 +59,7 @@ export default function Onboarding() {
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-carbon px-6"
+          className="fullscreen-safe fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-carbon"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

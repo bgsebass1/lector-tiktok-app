@@ -93,34 +93,33 @@ export default function DialogoNuevo() {
   return (
     <div className="flex flex-col">
       {/* Encabezado del chat */}
-      <div className="mb-4 flex items-center gap-3">
-        <button onClick={() => navigate("/dialogos")} className="btn-ghost !px-3 !py-2 text-sm">
+      <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
+        <button type="button" onClick={() => navigate("/dialogos")} className="btn-ghost !px-3 !py-2 text-sm">
           ← Volver
         </button>
         {author && (
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex h-10 w-10 items-center justify-center rounded-full font-serif text-cream"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-serif text-cream"
               style={{ backgroundColor: author.accent }}
             >
               {author.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}
             </span>
-            <div>
-              <div className="font-serif text-xl text-cream">{author.name}</div>
-              <div className="text-xs uppercase tracking-wide text-muted">{author.era}</div>
+            <div className="min-w-0">
+              <div className="truncate font-serif text-xl text-cream">{author.name}</div>
+              <div className="truncate text-xs uppercase tracking-wide text-muted">{author.era}</div>
             </div>
           </div>
         )}
-        <button onClick={save} className="btn-ghost ml-auto text-sm">
+        <button type="button" onClick={save} className="btn-ghost ml-auto !px-3.5 !py-2 text-sm">
           Guardar
         </button>
       </div>
 
-      {/* Mensajes */}
+      {/* Mensajes: usa dvh para adaptarse suavemente al teclado virtual en iOS */}
       <div
         ref={scrollRef}
-        className="card flex-1 space-y-3 overflow-y-auto p-4"
-        style={{ height: "60vh" }}
+        className="card h-[52dvh] min-h-[260px] flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 md:h-[60vh]"
       >
         {messages.length === 0 && (
           <p className="text-center text-sm text-muted">

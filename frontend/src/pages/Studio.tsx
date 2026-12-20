@@ -34,15 +34,16 @@ export default function Studio() {
       <h1 className="text-4xl text-cream">Studio</h1>
       <p className="mt-1 text-muted">Tu mesa de trabajo para crear videos.</p>
 
-      {/* Pestañas */}
-      <div className="mt-6 flex flex-wrap gap-1 border-b border-border">
+      {/* Pestañas: barra horizontal deslizable sin desborde en pantallas móviles */}
+      <div className="no-scrollbar -mx-4 mt-6 flex gap-1 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:flex-wrap sm:px-0">
         {TABS.map((t) => (
           <button
+            type="button"
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 px-4 py-3 text-sm transition ${
+            className={`-mb-px min-h-[44px] shrink-0 whitespace-nowrap border-b-2 px-4 py-3 text-sm transition ${
               tab === t.id
-                ? "border-gold text-gold"
+                ? "border-gold font-medium text-gold"
                 : "border-transparent text-muted hover:text-cream"
             }`}
           >

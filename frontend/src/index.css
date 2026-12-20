@@ -14,6 +14,11 @@
   --gold: 212 175 55;
   --cream: 245 240 225;
   --muted: 138 138 130;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --mobile-nav-offset: calc(4rem + env(safe-area-inset-bottom, 0px));
 }
 
 :root[data-theme="pergamino"] {
@@ -45,12 +50,26 @@
 
 /* Estilos base de la aplicación: estética editorial. */
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
   body {
     @apply bg-carbon text-cream font-sans antialiased;
+    overflow-x: clip;
+    min-height: 100dvh;
     /* Textura sutil de "grano" para que el dark no se sienta plano (mejora 2).
-       Es un patrón SVG de ruido muy tenue superpuesto al fondo carbón. */
+       Nota: evitamos background-attachment: fixed en móviles/iOS porque desactiva
+       la aceleración GPU de scroll en WebKit y provoca saltos con el teclado. */
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
-    background-attachment: fixed;
+  }
+
+  @media (hover: hover) and (min-width: 768px) {
+    body {
+      background-attachment: fixed;
+    }
   }
 
   h1,
@@ -176,9 +195,52 @@
 }
 .library-switch:checked::before { transform: translateX(20px); }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Posicionamiento seguro por encima del BottomNav en móvil y esquina normal en desktop. */
+.mobile-floating-bottom {
+  bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  .mobile-floating-bottom {
+    bottom: 1.25rem;
+  }
+}
+
+/* Contenedor seguro para vistas a pantalla completa (Monje, Wrapped, Onboarding, Ritual). */
+.fullscreen-safe {
+  padding-top: max(1.25rem, calc(env(safe-area-inset-top, 0px) + 0.75rem));
+  padding-bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem));
+  padding-left: max(1.25rem, calc(env(safe-area-inset-left, 0px) + 1.25rem));
+  padding-right: max(1.25rem, calc(env(safe-area-inset-right, 0px) + 1.25rem));
+}
+
 @media (max-width: 767px) {
-  .input { font-size: 16px; }
-  .btn-gold, .btn-ghost { min-height: 44px; border-radius: 12px; }
-  .card { border-radius: 18px; }
-  button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  /* Evita el auto-zoom de Safari/WebKit al enfocar cualquier campo de formulario (<16px). */
+  .input,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
+  }
+  .btn-gold,
+  .btn-ghost {
+    min-height: 44px;
+    border-radius: 12px;
+  }
+  .card {
+    border-radius: 18px;
+  }
+  button,
+  a,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
 }

@@ -60,14 +60,15 @@ export default function EscribirEditor() {
   return (
     <div className="mx-auto max-w-2xl">
       {/* Barra superior */}
-      <div className="mb-4 flex items-center gap-3 text-sm">
-        <button onClick={() => navigate("/escribir")} className="btn-ghost !px-3 !py-2">← Volver</button>
-        <span className="text-muted">
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm sm:gap-3">
+        <button type="button" onClick={() => navigate("/escribir")} className="btn-ghost !px-3 !py-2">← Volver</button>
+        <span className="text-xs text-muted sm:text-sm">
           {status === "saving" ? "Guardando…" : status === "saved" ? "Guardado ✓" : ""}
         </span>
-        <button onClick={() => setShowAnalysis(true)} disabled={!content.trim()} className="text-muted hover:text-gold disabled:opacity-40">✨ Analizar</button>
-        <span className="ml-auto font-mono text-muted">{words} palabras</span>
+        <button type="button" onClick={() => setShowAnalysis(true)} disabled={!content.trim()} className="min-h-[40px] rounded-lg px-2.5 text-muted transition hover:text-gold disabled:opacity-40">✨ Analizar</button>
+        <span className="ml-auto font-mono text-xs text-muted sm:text-sm">{words} palabras</span>
         <button
+          type="button"
           onClick={async () => {
             if (!confirm("¿Borrar este texto?")) return;
             try {
@@ -77,7 +78,7 @@ export default function EscribirEditor() {
               notifyGrokError(err);
             }
           }}
-          className="text-muted hover:text-red-400"
+          className="min-h-[40px] rounded-lg px-2.5 text-muted transition hover:text-red-400"
         >
           Borrar
         </button>
@@ -96,7 +97,7 @@ export default function EscribirEditor() {
         value={content}
         onChange={(e) => setContent(e.target.value)}
         placeholder="Escribe…"
-        className="mt-4 min-h-[60vh] w-full resize-none bg-transparent font-serif text-xl leading-relaxed text-cream/95 placeholder:text-muted focus:outline-none"
+        className="mt-4 min-h-[56dvh] w-full resize-none bg-transparent font-serif text-xl leading-relaxed text-cream/95 placeholder:text-muted focus:outline-none md:min-h-[60vh]"
       />
 
       {showAnalysis && <AnalysisModal text={content} onClose={() => setShowAnalysis(false)} />}
