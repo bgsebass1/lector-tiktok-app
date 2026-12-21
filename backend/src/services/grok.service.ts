@@ -34,7 +34,7 @@ function providers(): Provider[] {
     list.push({ baseUrl, apiKey: key, model: GROK_CONFIG.MODEL, label: `principal (${GROK_CONFIG.MODEL})` });
     // Modelo de respaldo en la misma clave: en Groq el límite es POR modelo,
     // así que esto da capacidad extra sin configurar nada.
-    const fb = process.env.GROK_MODEL_FALLBACK || "llama-3.1-8b-instant";
+    const fb = process.env.GROQ_MODEL_FALLBACK || process.env.GROK_MODEL_FALLBACK || "openai/gpt-oss-20b";
     if (fb && fb !== GROK_CONFIG.MODEL) {
       list.push({ baseUrl, apiKey: key, model: fb, label: `respaldo (${fb})` });
     }
@@ -164,6 +164,9 @@ async function attempt(p: Provider, systemPrompt: string, userPrompt: string): P
     const raw = await res.text();
     const { code, message } = parseGrokError(raw);
     console.error(`❌ IA ${res.status} (${p.label}) code=${code ?? "?"}: ${message}`);
+    if (code === "model_decommissioned" || code === "model_not_found") {
+      throw new GrokError("El modelo de IA configurado ya no está disponible para esta cuenta.", 503, code);
+    }
     throw new GrokError(message, res.status, code);
   }
 

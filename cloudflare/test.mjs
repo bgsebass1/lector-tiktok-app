@@ -123,3 +123,25 @@ const wish = await request('/api/wishlist','POST',{title:'Próxima lectura',auth
 assert.equal(wish.status,201)
 const wishId = (await wish.json()).id
 assert((await (await request('/api/wishlist')).json()).some(row => row.id === wishId && row.title === 'Próxima lectura'))
+
+// Un modelo retirado puede responder 400 o 404. La biblioteca usa el respaldo en ambos casos.
+process.env.GROQ_API_KEY = 'test-only'
+try {
+  for (const [status, code] of [[400, 'model_decommissioned'], [404, 'model_not_found']]) {
+    const models = []
+    const recommendations = [{title:'Una obra', author:'Una autora', reason:'Por sus temas.'}]
+    globalThis.fetch = async (_url, init) => {
+      models.push(JSON.parse(init.body).model)
+      if (models.length === 1) return Response.json({error:{code, message:'Modelo retirado'}},{status})
+      return Response.json({choices:[{message:{content:JSON.stringify({recommendations})}}]})
+    }
+    const response = await request('/api/books/recommend','POST',{})
+    assert.equal(response.status,200)
+    assert.deepEqual(await response.json(),recommendations)
+    assert.deepEqual(models,['openai/gpt-oss-120b','openai/gpt-oss-20b'])
+  }
+} finally {
+  globalThis.fetch = previousFetch
+  if (previousKey === undefined) delete process.env.GROQ_API_KEY
+  else process.env.GROQ_API_KEY = previousKey
+}

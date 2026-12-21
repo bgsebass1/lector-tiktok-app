@@ -635,10 +635,14 @@ export async function request<T>(url: string, options?: RequestInit): Promise<T>
     if (url === "/api/session" && options?.method === "POST" && res.status === 401) {
       throw new Error("La contraseña no coincide. Comprueba la clave guardada en tu iPhone o escríbela de nuevo.");
     }
-    let message = `Error ${res.status}`;
+    const missingConsult = res.status === 404 && url === "/api/wishlist/consult";
+    let message = missingConsult ? "La consulta sin spoilers todavía no está disponible en este servidor." : `Error ${res.status}`;
     try {
       const body = await res.json();
-      if (body?.error) message = body.error;
+      if (body?.error && !(missingConsult && body.error === "Ruta inexistente")) message = body.error;
+      if (body?.code === "model_not_found" || body?.code === "model_decommissioned") {
+        message = "El modelo de IA configurado ya no está disponible para esta cuenta.";
+      }
       // Si la API trae un código (ej: de Grok), lo mostramos para depurar.
       if (body?.code) message += ` [${body.code}]`;
     } catch {
