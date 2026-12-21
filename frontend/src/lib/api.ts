@@ -49,6 +49,10 @@ export interface BookRecommendation {
   reason: string;
 }
 
+export type BookConsultation = { clarify: string } | {
+  title: string; author: string; premise: string; verdict: "Sí" | "No" | "Con reservas" | "Sin datos"; reason: string;
+};
+
 /** Una idea de video. */
 export interface VideoIdea {
   titulo: string;
@@ -772,6 +776,9 @@ export const api = {
   getConstelacion: () => request<GraphData>("/api/constelacion"),
 
   // --- Quiero leer ---
+  consultBook: (title: string, author: string) =>
+    request<BookConsultation>("/api/wishlist/consult", { method: "POST", body: JSON.stringify({ title, author }) }),
+
   listWishlist: () => request<WishItem[]>("/api/wishlist"),
 
   addWish: (data: { title: string; author: string; reason?: string; cover_url?: string; source?: string }) =>

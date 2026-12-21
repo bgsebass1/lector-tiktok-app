@@ -1,4 +1,5 @@
-import { useState } from "react";
+import LibrarySheet from "./LibrarySheet";
+import { useEffect, useState } from "react";
 import { api, type Book, type BookInput, type CoverOption } from "../lib/api";
 
 interface Props {
@@ -21,17 +22,34 @@ interface Props {
 export default function AddBookModal({ book, onClose, onSaved }: Props) {
   const isEditing = Boolean(book);
 
-  // Campos del formulario (precargados si estamos editando).
-  const [title, setTitle] = useState(book?.title ?? "");
-  const [author, setAuthor] = useState(book?.author ?? "");
-  const [year, setYear] = useState<string>(book?.year ? String(book.year) : "");
-  const [coverUrl, setCoverUrl] = useState<string | null>(book?.cover_url ?? null);
-  const [rating, setRating] = useState<string>(
-    book?.rating != null ? String(book.rating) : ""
-  );
-  const [themes, setThemes] = useState(book?.themes ?? "");
-  const [readDate, setReadDate] = useState(book?.read_date ?? "");
-  const [notes, setNotes] = useState(book?.notes ?? "");
+  const key = `pliego.book.form.${book?.id ?? "new"}`;
+  const initial = { title: book?.title ?? "", author: book?.author ?? "", year: String(book?.year ?? ""),
+    coverUrl: book?.cover_url ?? null, rating: String(book?.rating ?? ""), themes: book?.themes ?? "",
+    readDate: book?.read_date ?? "", notes: book?.notes ?? "" };
+  const [form, setForm] = useState(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(key) ?? "null");
+      if (draft && draft.base === JSON.stringify(initial) && draft.fields &&
+          Object.keys(initial).every(k => typeof draft.fields[k] === "string" || (k === "coverUrl" && draft.fields[k] === null))) {
+        return draft.fields as typeof initial;
+      }
+    } catch { /* El formulario funciona sin almacenamiento local. */ }
+    return initial;
+  });
+  const { title, author, year, coverUrl, rating, themes, readDate, notes } = form;
+  const base = JSON.stringify(initial);
+  useEffect(() => {
+    try {
+      if (JSON.stringify(form) === base) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, JSON.stringify({ base, fields: form }));
+    } catch { /* Almacenamiento opcional. */ }
+  }, [key, base, form]);
+  function field<K extends keyof typeof initial>(name: K, value: typeof initial[K]) {
+    setForm(prev => ({ ...prev, [name]: value }));
+  }
+  function clearDraft() {
+    try { sessionStorage.removeItem(key); } catch { /* Almacenamiento opcional. */ }
+  }
 
   // Estado de la búsqueda de carátulas.
   const [covers, setCovers] = useState<CoverOption[]>([]);
@@ -62,8 +80,8 @@ export default function AddBookModal({ book, onClose, onSaved }: Props) {
 
   /** Al elegir una carátula, también autocompletamos año si está vacío. */
   function selectCover(option: CoverOption) {
-    setCoverUrl(option.coverL);
-    if (!year && option.year) setYear(String(option.year));
+    field("coverUrl", option.coverL);
+    if (!year && option.year) field("year", String(option.year));
   }
 
   /** Guarda (crea o actualiza) el libro. */
@@ -92,6 +110,7 @@ export default function AddBookModal({ book, onClose, onSaved }: Props) {
       } else {
         await api.createBook(payload);
       }
+      clearDraft();
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al guardar.");
@@ -99,38 +118,40 @@ export default function AddBookModal({ book, onClose, onSaved }: Props) {
     }
   }
 
+  function close() {
+    if (saving) return;
+    if (isEditing && JSON.stringify(form) !== base) {
+      void handleSave();
+    } else {
+      onClose();
+    }
+  }
+
   return (
-    // Fondo oscuro semitransparente que cierra al hacer click fuera.
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="card my-8 w-full max-w-2xl p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <LibrarySheet label={isEditing ? "Editar libro" : "Agregar libro"} onClose={close}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-2xl text-cream">
             {isEditing ? "Editar libro" : "Agregar libro"}
           </h2>
-          <button onClick={onClose} className="text-muted hover:text-cream">
+          <button onClick={close} disabled={saving} aria-label={isEditing ? "Guardar y cerrar formulario" : "Cerrar formulario"} className="h-11 w-11 text-muted hover:text-cream">
             ✕
           </button>
         </div>
 
+        <fieldset disabled={saving} className="min-w-0">
         {/* Título + autor + buscar */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <input
             className="input"
             placeholder="Título"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => field("title", e.target.value)}
           />
           <input
             className="input"
             placeholder="Autor"
             value={author}
-            onChange={(e) => setAuthor(e.target.value)}
+            onChange={(e) => field("author", e.target.value)}
           />
         </div>
         <button
@@ -179,7 +200,7 @@ export default function AddBookModal({ book, onClose, onSaved }: Props) {
               className="h-24 rounded-md border border-border object-cover"
             />
             <button
-              onClick={() => setCoverUrl(null)}
+              onClick={() => field("coverUrl", null)}
               className="text-sm text-muted hover:text-cream"
             >
               Quitar carátula
@@ -196,7 +217,7 @@ export default function AddBookModal({ book, onClose, onSaved }: Props) {
               type="number"
               placeholder="1949"
               value={year}
-              onChange={(e) => setYear(e.target.value)}
+              onChange={(e) => field("year", e.target.value)}
             />
           </div>
           <div>
@@ -208,7 +229,7 @@ export default function AddBookModal({ book, onClose, onSaved }: Props) {
               max={10}
               placeholder="8"
               value={rating}
-              onChange={(e) => setRating(e.target.value)}
+              onChange={(e) => field("rating", e.target.value)}
             />
           </div>
           <div>
@@ -219,7 +240,7 @@ export default function AddBookModal({ book, onClose, onSaved }: Props) {
               className="input"
               type="date"
               value={readDate}
-              onChange={(e) => setReadDate(e.target.value)}
+              onChange={(e) => field("readDate", e.target.value)}
             />
           </div>
         </div>
@@ -232,7 +253,7 @@ export default function AddBookModal({ book, onClose, onSaved }: Props) {
             className="input"
             placeholder="filosofía, lenguaje, lógica"
             value={themes}
-            onChange={(e) => setThemes(e.target.value)}
+            onChange={(e) => field("themes", e.target.value)}
           />
         </div>
 
@@ -242,22 +263,22 @@ export default function AddBookModal({ book, onClose, onSaved }: Props) {
             className="input min-h-[90px] resize-y"
             placeholder="Qué me pareció, ideas para un video, citas…"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => field("notes", e.target.value)}
           />
         </div>
 
+        </fieldset>
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
 
         {/* Acciones */}
         <div className="mt-5 flex justify-end gap-3">
-          <button onClick={onClose} className="btn-ghost">
+          <button onClick={() => { clearDraft(); onClose(); }} disabled={saving} className="btn-ghost">
             Cancelar
           </button>
           <button onClick={handleSave} disabled={saving} className="btn-gold">
             {saving ? "Guardando…" : isEditing ? "Guardar cambios" : "Guardar libro"}
           </button>
         </div>
-      </div>
-    </div>
+    </LibrarySheet>
   );
 }

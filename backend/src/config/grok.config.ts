@@ -12,8 +12,8 @@
  *   - GROK_API_KEY   (la clave del proveedor que uses)
  */
 export const GROK_CONFIG = {
-  BASE_URL: process.env.GROK_BASE_URL || "https://api.groq.com/openai/v1",
-  MODEL: process.env.GROK_MODEL || "llama-3.3-70b-versatile",
+  BASE_URL: process.env.GROQ_BASE_URL || process.env.GROK_BASE_URL || "https://api.groq.com/openai/v1",
+  MODEL: process.env.GROQ_MODEL || process.env.GROK_MODEL || "llama-3.3-70b-versatile",
   TIMEOUT_MS: 60000,
   MAX_TOKENS: 4000,
 };

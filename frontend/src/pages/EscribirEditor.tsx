@@ -1,59 +1,79 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../lib/api";
+import { WritingQueue, type WritingText } from "../lib/writingQueue";
 import { notifyGrokError } from "../lib/notify";
 
-type Status = "idle" | "saving" | "saved";
+const queues = new Map<number, WritingQueue>();
+const draftKey = (id: number) => `pliego.writing.draft.${id}`;
 
-/**
- * Editor de escritura libre con autoguardado (debounce 800ms).
- */
+function getQueue(id: number) {
+  let queue = queues.get(id);
+  if (!queue) {
+    queue = new WritingQueue(text => api.updateWriting(id, text), text => {
+      try {
+        if (text) sessionStorage.setItem(draftKey(id), JSON.stringify(text));
+        else sessionStorage.removeItem(draftKey(id));
+      } catch { /* El envío al servidor sigue disponible sin almacenamiento local. */ }
+    });
+    queues.set(id, queue);
+  }
+  return queue;
+}
+
+function readDraft(id: number): WritingText | null {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(draftKey(id)) ?? "null");
+    return typeof draft?.title === "string" && typeof draft.content === "string" ? draft : null;
+  } catch { return null; }
+}
+
 export default function EscribirEditor() {
   const { id } = useParams();
-  const wid = Number(id);
+  return <WritingEditor key={id} wid={Number(id)} />;
+}
+
+function WritingEditor({ wid }: { wid: number }) {
   const navigate = useNavigate();
-
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [status, setStatus] = useState<Status>("idle");
+  const queue = useMemo(() => getQueue(wid), [wid]);
+  const status = useSyncExternalStore(queue.subscribe, queue.snapshot);
+  const [text, setText] = useState<WritingText | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [deleting, setDeleting] = useState(false);
   const [showAnalysis, setShowAnalysis] = useState(false);
-
-  const baseRef = useRef<{ title: string; content: string } | null>(null);
-  const timerRef = useRef<number | null>(null);
+  const { title, content } = text ?? { title: "", content: "" };
 
   useEffect(() => {
-    api
-      .getWriting(wid)
-      .then((w) => {
-        setTitle(w.title);
-        setContent(w.content);
-        baseRef.current = { title: w.title, content: w.content };
-      })
-      .catch(() => notifyGrokError(new Error("No se pudo abrir el texto.")));
-  }, [wid]);
-
-  // Autoguardado.
-  useEffect(() => {
-    const base = baseRef.current;
-    if (!base) return; // aún no carga
-    if (title === base.title && content === base.content) return; // sin cambios reales
-
-    setStatus("saving");
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(async () => {
-      try {
-        await api.updateWriting(wid, { title, content });
-        baseRef.current = { title, content };
-        setStatus("saved");
-      } catch {
-        setStatus("idle");
-      }
-    }, 800);
-
+    let active = true;
+    setLoadError(false);
+    async function load() {
+      await queue.running;
+      const remote = await api.getWriting(wid);
+      if (!active) return;
+      const draft = queue.pending ?? readDraft(wid);
+      setText(draft ?? { title: remote.title, content: remote.content });
+      if (draft) queue.edit(draft);
+    }
+    load().catch(() => { if (active) setLoadError(true); });
+    const flush = () => { void queue.flush(); };
+    const hidden = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("online", flush);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", hidden);
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      active = false;
+      window.removeEventListener("online", flush);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", hidden);
+      flush();
     };
-  }, [title, content, wid]);
+  }, [wid, queue, attempt]);
+
+  function edit(next: WritingText) {
+    setText(next);
+    queue.edit(next);
+  }
 
   const words = content.trim() ? content.trim().split(/\s+/).length : 0;
 
@@ -62,8 +82,9 @@ export default function EscribirEditor() {
       {/* Barra superior */}
       <div className="mb-4 flex flex-wrap items-center gap-2 text-sm sm:gap-3">
         <button type="button" onClick={() => navigate("/escribir")} className="btn-ghost !px-3 !py-2">← Volver</button>
-        <span className="text-xs text-muted sm:text-sm">
-          {status === "saving" ? "Guardando…" : status === "saved" ? "Guardado ✓" : ""}
+        <span role="status" className="text-xs text-muted sm:text-sm">
+          {status === "error" ? <>Sin guardar · <button className="min-h-11 text-gold" onClick={queue.flush}>Reintentar</button></>
+            : status === "pending" || status === "saving" ? "Guardando…" : status === "saved" ? "Guardado ✓" : ""}
         </span>
         <button type="button" onClick={() => setShowAnalysis(true)} disabled={!content.trim()} className="min-h-[40px] rounded-lg px-2.5 text-muted transition hover:text-gold disabled:opacity-40">✨ Analizar</button>
         <span className="ml-auto font-mono text-xs text-muted sm:text-sm">{words} palabras</span>
@@ -71,23 +92,32 @@ export default function EscribirEditor() {
           type="button"
           onClick={async () => {
             if (!confirm("¿Borrar este texto?")) return;
+            setDeleting(true);
             try {
+              await queue.flush();
               await api.deleteWriting(wid);
+              queues.delete(wid);
+              try { sessionStorage.removeItem(draftKey(wid)); } catch { /* Almacenamiento opcional. */ }
               navigate("/escribir");
             } catch (err) {
+              setDeleting(false);
               notifyGrokError(err);
             }
           }}
+          disabled={deleting || !text}
           className="min-h-[40px] rounded-lg px-2.5 text-muted transition hover:text-red-400"
         >
           Borrar
         </button>
       </div>
 
+      {loadError && <p role="alert">No se pudo abrir el texto. <button className="btn-ghost" onClick={() => setAttempt(n => n + 1)}>Reintentar</button></p>}
       {/* Título */}
       <input
         value={title}
-        onChange={(e) => setTitle(e.target.value)}
+        disabled={!text || deleting}
+        aria-label="Título del escrito"
+        onChange={(e) => edit({ title: e.target.value, content })}
         placeholder="Título"
         className="w-full bg-transparent font-display text-3xl text-cream placeholder:text-muted focus:outline-none"
       />
@@ -95,7 +125,9 @@ export default function EscribirEditor() {
       {/* Cuerpo */}
       <textarea
         value={content}
-        onChange={(e) => setContent(e.target.value)}
+        disabled={!text || deleting}
+        aria-label="Contenido del escrito"
+        onChange={(e) => edit({ title, content: e.target.value })}
         placeholder="Escribe…"
         className="mt-4 min-h-[56dvh] w-full resize-none bg-transparent font-serif text-xl leading-relaxed text-cream/95 placeholder:text-muted focus:outline-none md:min-h-[60vh]"
       />
