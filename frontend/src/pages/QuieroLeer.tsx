@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type WishItem, type BookRecommendation } from "../lib/api";
+import BookConsult from "../components/BookConsult";
 import { notifyOk, notifyGrokError } from "../lib/notify";
 
 /**
@@ -94,6 +95,8 @@ export default function QuieroLeer() {
           <button onClick={() => setShowAdd(true)} className="btn-gold">+ Añadir</button>
         </div>
       </div>
+
+      <BookConsult items={items} onAdded={item => setItems(prev => [...prev, item].sort((a, b) => b.priority - a.priority || b.id - a.id))} />
 
       {/* Sugerencias de IA */}
       {suggestions.length > 0 && (
