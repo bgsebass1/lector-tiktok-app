@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type WishItem, type BookRecommendation } from "../lib/api";
-import { notifyOk, notifyGrokError } from "../lib/notify";
+import BookConsult from "../components/BookConsult";
+import { notifyOk, notifyError, notifyGrokError } from "../lib/notify";
 
 /**
  * QUIERO LEER — lista de deseos (TBR) dinámica.
@@ -19,7 +20,7 @@ export default function QuieroLeer() {
   const navigate = useNavigate();
 
   function load() {
-    api.listWishlist().then(setItems).catch(() => {});
+    api.listWishlist().then(setItems).catch(notifyError);
   }
   useEffect(load, []);
 
@@ -54,6 +55,8 @@ export default function QuieroLeer() {
     try {
       await api.moveWish(id, dir);
       load();
+    } catch (err) {
+      notifyError(err);
     } finally {
       setBusy(null);
     }
@@ -95,6 +98,8 @@ export default function QuieroLeer() {
         </div>
       </div>
 
+      <BookConsult items={items} onAdded={item => setItems(prev => [...prev, item].sort((a, b) => b.priority - a.priority || b.id - a.id))} />
+
       {/* Sugerencias de IA */}
       {suggestions.length > 0 && (
         <div className="mb-8 rounded-xl border border-gold/40 bg-gold/5 p-4">
@@ -125,11 +130,11 @@ export default function QuieroLeer() {
       ) : (
         <div className="space-y-3">
           {items.map((w, i) => (
-            <div key={w.id} className="card flex items-center gap-4 p-3">
+            <div key={w.id} className="card grid grid-cols-[auto_auto_1fr] items-center gap-2 p-3 sm:flex sm:gap-4">
               {/* Orden */}
               <div className="flex flex-col">
-                <button onClick={() => move(w.id, "up")} disabled={i === 0 || busy === w.id} className="px-1 text-muted hover:text-gold disabled:opacity-20">▲</button>
-                <button onClick={() => move(w.id, "down")} disabled={i === items.length - 1 || busy === w.id} className="px-1 text-muted hover:text-gold disabled:opacity-20">▼</button>
+                <button onClick={() => move(w.id, "up")} disabled={i === 0 || busy === w.id} aria-label={`Subir ${w.title}`} className="h-11 w-11 text-muted hover:text-gold disabled:opacity-20">▲</button>
+                <button onClick={() => move(w.id, "down")} disabled={i === items.length - 1 || busy === w.id} aria-label={`Bajar ${w.title}`} className="h-11 w-11 text-muted hover:text-gold disabled:opacity-20">▼</button>
               </div>
 
               {/* Portada */}
@@ -150,9 +155,9 @@ export default function QuieroLeer() {
               </div>
 
               {/* Acciones */}
-              <div className="flex shrink-0 flex-col items-end gap-2">
+              <div className="col-span-3 flex shrink-0 items-center justify-end gap-3 border-t border-border pt-2 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
                 <button onClick={() => promote(w)} className="btn-gold !px-3 !py-1.5 text-sm">📖 Empezar</button>
-                <button onClick={() => remove(w.id)} className="text-xs text-muted hover:text-red-400">Quitar</button>
+                <button onClick={() => remove(w.id)} className="min-h-11 px-2 text-sm text-muted hover:text-red-400">Quitar</button>
               </div>
             </div>
           ))}

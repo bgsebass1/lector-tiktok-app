@@ -48,7 +48,7 @@
 | Frontend      | React + Vite + TypeScript + TailwindCSS + Framer Motion + Recharts |
 | Backend       | Node.js + Express + TypeScript                                     |
 | Base de datos | SQLite con **better-sqlite3** (v12)                                |
-| IA            | **Groq** (`llama-3.3-70b-versatile`), gratis y compatible con el formato OpenAI |
+| IA            | **Groq** (`openai/gpt-oss-120b`), gratis y compatible con el formato OpenAI |
 | Libros        | Open Library API (gratis, sin API key)                            |
 
 > El cliente de IA es agnóstico al proveedor: las variables conservan el prefijo
@@ -72,7 +72,7 @@ Crea `backend/.env`:
 ```
 GROK_BASE_URL=https://api.groq.com/openai/v1
 GROK_API_KEY=gsk_tu_clave_de_groq
-GROK_MODEL=llama-3.3-70b-versatile
+GROK_MODEL=openai/gpt-oss-120b
 PORT=3001
 ```
 > Clave gratis en https://console.groq.com · El `.env` NO se sube a Git.

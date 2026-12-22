@@ -4,6 +4,8 @@ import {
   type Book,
   type BookRecommendation,
 } from "../lib/api";
+import { Link } from "react-router-dom";
+import LibrarySheet from "../components/LibrarySheet";
 import BookCard from "../components/BookCard";
 import AddBookModal from "../components/AddBookModal";
 
@@ -16,6 +18,8 @@ import AddBookModal from "../components/AddBookModal";
  */
 export default function Books() {
   const [books, setBooks] = useState<Book[]>([]);
+  const [query, setQuery] = useState("");
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Modal de agregar/editar.
@@ -33,8 +37,11 @@ export default function Books() {
   /** Carga (o recarga) la lista de libros. */
   async function loadBooks() {
     setLoading(true);
+    setLoadError(false);
     try {
       setBooks(await api.listBooks());
+    } catch {
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -73,10 +80,14 @@ export default function Books() {
     loadBooks();
   }
 
+  const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const needle = normalize(query.trim());
+  const visibleBooks = books.filter(book => normalize(book.title + " " + book.author).includes(needle));
+
   return (
     <div>
       {/* Encabezado */}
-      <div className="mb-8 flex items-end justify-between">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-4xl text-cream">Mi biblioteca</h1>
           <p className="mt-1 text-muted">
@@ -88,9 +99,16 @@ export default function Books() {
         </button>
       </div>
 
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <input type="search" aria-label="Buscar por título o autor" placeholder="Buscar por título o autor"
+          className="input min-w-0 flex-[1_1_14rem]" value={query} onChange={e => setQuery(e.target.value)} />
+        <Link to="/quiero-leer" className="btn-ghost inline-flex items-center">Quiero leer →</Link>
+      </div>
       {/* Grid de libros */}
       {loading ? (
         <p className="text-muted">Cargando…</p>
+      ) : loadError ? (
+        <p role="alert">No se pudo cargar la biblioteca. <button onClick={loadBooks} className="btn-ghost">Reintentar</button></p>
       ) : books.length === 0 ? (
         <div className="card p-12 text-center">
           <p className="font-serif text-xl text-muted">
@@ -101,8 +119,9 @@ export default function Books() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {books.map((book) => (
+        <div className="grid grid-cols-2 gap-4 sm:gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {visibleBooks.length === 0 && <p className="col-span-full text-muted">Ningún libro coincide con tu búsqueda.</p>}
+          {visibleBooks.map((book) => (
             <BookCard
               key={book.id}
               book={book}
@@ -194,14 +213,7 @@ function BookDetail({ book, onClose, onEdit, onDelete }: DetailProps) {
       .filter(Boolean) ?? [];
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className="card my-8 w-full max-w-3xl p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <LibrarySheet label={book.title} onClose={onClose}>
         <div className="flex flex-col gap-6 sm:flex-row">
           {/* Carátula grande */}
           <div className="shrink-0">
@@ -228,7 +240,7 @@ function BookDetail({ book, onClose, onEdit, onDelete }: DetailProps) {
                   {book.year ? ` · ${book.year}` : ""}
                 </p>
               </div>
-              <button onClick={onClose} className="text-muted hover:text-cream">
+              <button onClick={onClose} aria-label="Cerrar ficha" className="h-11 w-11 shrink-0 text-muted hover:text-cream">
                 ✕
               </button>
             </div>
@@ -279,7 +291,6 @@ function BookDetail({ book, onClose, onEdit, onDelete }: DetailProps) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </LibrarySheet>
   );
 }

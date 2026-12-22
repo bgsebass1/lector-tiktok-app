@@ -8,12 +8,12 @@
  * muy rápido y compatible con el formato OpenAI.
  * Todo es configurable por variables de entorno en backend/.env:
  *   - GROK_BASE_URL  (ej: https://api.groq.com/openai/v1  o  https://openrouter.ai/api/v1)
- *   - GROK_MODEL     (ej: llama-3.3-70b-versatile en Groq, o x-ai/grok-4.3 en OpenRouter)
+ *   - GROK_MODEL     (ej: openai/gpt-oss-120b en Groq, o x-ai/grok-4.3 en OpenRouter)
  *   - GROK_API_KEY   (la clave del proveedor que uses)
  */
 export const GROK_CONFIG = {
-  BASE_URL: process.env.GROK_BASE_URL || "https://api.groq.com/openai/v1",
-  MODEL: process.env.GROK_MODEL || "llama-3.3-70b-versatile",
+  BASE_URL: process.env.GROQ_BASE_URL || process.env.GROK_BASE_URL || "https://api.groq.com/openai/v1",
+  MODEL: process.env.GROQ_MODEL || process.env.GROK_MODEL || "openai/gpt-oss-120b",
   TIMEOUT_MS: 60000,
   MAX_TOKENS: 4000,
 };

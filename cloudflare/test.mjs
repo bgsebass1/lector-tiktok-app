@@ -77,3 +77,71 @@ assert.equal((await book.json()).id,2)
 assert.equal((await request('/api/books/2','DELETE')).status,200)
 assert.equal((await request('/api/books/2')).status,404)
 console.log('OK:',routes.length,'routes;',count,'GET paths; 26 tables; rollback, auth, verification, create and delete.')
+
+// Cada GET vuelve a la base a través del Worker después de la escritura.
+const updatedBook = await request('/api/books/1','PUT',{...data.books[0],notes:'Una nota editada',rating:9})
+assert.equal(updatedBook.status,200)
+assert.equal((await (await request('/api/books/1')).json()).notes,'Una nota editada')
+assert.equal((await request('/api/writings/1','PUT',{title:'Diario',content:'Última línea'})).status,200)
+assert.equal((await (await request('/api/writings/1')).json()).content,'Última línea')
+for (const [path, body, field] of [
+  ['/api/reading/sessions', {book_id:1,minutes:15,pages:9,note:'Al releer'}, 'note'],
+  ['/api/reading/highlights', {book_id:1,text:'Un fragmento',page:7}, 'text'],
+  ['/api/quotes', {book_id:1,text:'Una cita'}, 'text'],
+]) {
+  assert.equal((await request(path,'POST',body)).status,201)
+  const rows = await (await request(path)).json()
+  assert(rows.some(row => row[field] === body[field]),path)
+}
+assert.equal((await request('/api/wishlist/consult','POST',{title:' '})).status,400)
+const previousFetch = globalThis.fetch
+const previousKey = process.env.GROQ_API_KEY
+process.env.GROQ_API_KEY = 'test-only'
+try {
+  let answer = {title:'Obra de prueba',author:'Autora',premise:'Una lectora llega a una isla.',verdict:'Sí',reason:'Afinidad con tus temas.'}
+  globalThis.fetch = async (_url, init) => {
+    const {messages} = JSON.parse(init.body)
+    const input = JSON.parse(messages[1].content)
+    assert.equal(input.history[0].rating,9)
+    assert(!('notes' in input.history[0]))
+    return Response.json({choices:[{message:{content:JSON.stringify(answer)}}]})
+  }
+  const consult = () => request('/api/wishlist/consult','POST',{title:'Obra de prueba'})
+  assert.deepEqual(await (await consult()).json(),answer)
+  answer = {clarify:'¿Quién es el autor?'}
+  assert.deepEqual(await (await consult()).json(),answer)
+  answer = {}
+  assert.equal((await consult()).status,502)
+} finally {
+  globalThis.fetch = previousFetch
+  if (previousKey === undefined) delete process.env.GROQ_API_KEY
+  else process.env.GROQ_API_KEY = previousKey
+}
+assert.equal((await request('/api/notes/1','PUT',{title:'Apunte',content:'Después de cerrar',category:'reflexion'})).status,200)
+assert.equal((await (await request('/api/notes')).json()).find(note => note.id === 1).content,'Después de cerrar')
+const wish = await request('/api/wishlist','POST',{title:'Próxima lectura',author:'Una autora',cover_url:'https://example.test/cover.jpg',source:'ia'})
+assert.equal(wish.status,201)
+const wishId = (await wish.json()).id
+assert((await (await request('/api/wishlist')).json()).some(row => row.id === wishId && row.title === 'Próxima lectura'))
+
+// Un modelo retirado puede responder 400 o 404. La biblioteca usa el respaldo en ambos casos.
+process.env.GROQ_API_KEY = 'test-only'
+try {
+  for (const [status, code] of [[400, 'model_decommissioned'], [404, 'model_not_found']]) {
+    const models = []
+    const recommendations = [{title:'Una obra', author:'Una autora', reason:'Por sus temas.'}]
+    globalThis.fetch = async (_url, init) => {
+      models.push(JSON.parse(init.body).model)
+      if (models.length === 1) return Response.json({error:{code, message:'Modelo retirado'}},{status})
+      return Response.json({choices:[{message:{content:JSON.stringify({recommendations})}}]})
+    }
+    const response = await request('/api/books/recommend','POST',{})
+    assert.equal(response.status,200)
+    assert.deepEqual(await response.json(),recommendations)
+    assert.deepEqual(models,['openai/gpt-oss-120b','openai/gpt-oss-20b'])
+  }
+} finally {
+  globalThis.fetch = previousFetch
+  if (previousKey === undefined) delete process.env.GROQ_API_KEY
+  else process.env.GROQ_API_KEY = previousKey
+}

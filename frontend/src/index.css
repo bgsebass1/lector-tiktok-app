@@ -244,3 +244,35 @@
     touch-action: manipulation;
   }
 }
+
+.library-sheet {
+  @apply rounded-2xl border border-border bg-surface text-cream;
+  width: min(42rem, calc(100% - 2rem));
+  max-height: 88dvh;
+  margin: auto;
+  padding: 1.5rem;
+  overscroll-behavior: contain;
+}
+.library-sheet::backdrop {
+  background: rgb(var(--carbon) / .75);
+  backdrop-filter: blur(5px);
+}
+@media (max-width: 767px) {
+  .library-sheet {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)));
+    margin: auto 0 0;
+    padding: .75rem 1rem max(1.25rem, env(safe-area-inset-bottom));
+    border-radius: 1.5rem 1.5rem 0 0;
+  }
+  .library-sheet::before {
+    content: "";
+    display: block;
+    width: 2.25rem;
+    height: .25rem;
+    margin: 0 auto .75rem;
+    border-radius: 1rem;
+    background: rgb(var(--muted) / .5);
+  }
+}

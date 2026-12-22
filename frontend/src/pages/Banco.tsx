@@ -1,3 +1,4 @@
+import LibrarySheet from "../components/LibrarySheet";
 import { useEffect, useState } from "react";
 import { api, type Note } from "../lib/api";
 import { notifyOk, notifyError, notifyGrokError } from "../lib/notify";
@@ -30,7 +31,7 @@ export default function Banco() {
   const [editing, setEditing] = useState<Note | "new" | null>(null);
 
   function load() {
-    api.listNotes().then(setNotes).catch(() => {});
+    api.listNotes().then(setNotes).catch(notifyError);
   }
   useEffect(load, []);
 
@@ -165,14 +166,28 @@ function NoteModal({ note, onClose, onChange }: { note: Note | null; onClose: ()
 
   const rating = data?.score != null ? parseRating(data) : null;
 
+  async function close() {
+    if (busy) return;
+    if (title === (data?.title ?? "") && content === (data?.content ?? "") && category === (data?.category ?? "escrito")) {
+      onClose();
+      return;
+    }
+    if (!id && !title.trim() && !content.trim()) { onClose(); return; }
+    setBusy("save");
+    try {
+      if (await ensureSaved()) onClose();
+    } catch (err) { notifyError(err); }
+    finally { setBusy(null); }
+  }
+
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 pt-[6vh] backdrop-blur-sm" onClick={onClose}>
-      <div className="card w-full max-w-2xl p-6" onClick={(e) => e.stopPropagation()}>
+    <LibrarySheet label={id ? "Idea" : "Nueva idea"} onClose={close}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-2xl text-cream">{id ? "Idea" : "Nueva idea"}</h2>
-          <button onClick={onClose} className="text-muted hover:text-cream">✕</button>
+          <button onClick={close} disabled={!!busy} aria-label="Guardar y cerrar idea" className="h-11 w-11 text-muted hover:text-cream">✕</button>
         </div>
 
+        <fieldset disabled={!!busy} className="min-w-0">
         {/* Categoría */}
         <div className="mb-3 flex flex-wrap gap-2">
           {CAT_KEYS.map((k) => (
@@ -205,10 +220,11 @@ function NoteModal({ note, onClose, onChange }: { note: Note | null; onClose: ()
           onChange={(e) => setContent(e.target.value)}
         />
 
+        </fieldset>
         <div className="mt-3 flex flex-wrap gap-2">
           <button onClick={save} disabled={!!busy} className="btn-gold">{busy === "save" ? "Guardando…" : "Guardar"}</button>
           {id && (
-            <button onClick={async () => { try { await api.deleteNote(id); } catch { /* ya no existe */ } onChange(); onClose(); }} className="btn-ghost text-rose-300">Borrar</button>
+            <button onClick={async () => { try { await api.deleteNote(id); onChange(); onClose(); } catch (err) { notifyError(err); } }} disabled={!!busy} className="btn-ghost text-rose-300">Borrar</button>
           )}
         </div>
 
@@ -258,8 +274,7 @@ function NoteModal({ note, onClose, onChange }: { note: Note | null; onClose: ()
             <Result title="🔎 Qué investigar" text={data.research} />
           )}
         </div>
-      </div>
-    </div>
+    </LibrarySheet>
   );
 }
 

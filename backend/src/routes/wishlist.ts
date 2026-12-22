@@ -12,6 +12,9 @@ import { Router, type Request, type Response } from "express";
 import { db } from "../db.js";
 import { searchCovers } from "../services/openlibrary.service.js";
 
+import { assessBook } from "../services/grok.service.js";
+import { sendGrokError } from "./grok.js";
+
 export const wishlistRouter = Router();
 
 interface WishRow {
@@ -31,6 +34,22 @@ wishlistRouter.get("/", (_req: Request, res: Response) => {
     .prepare("SELECT * FROM wishlist ORDER BY priority DESC, created_at DESC")
     .all() as WishRow[];
   res.json(rows);
+});
+
+wishlistRouter.post("/consult", async (req: Request, res: Response) => {
+  const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+  const author = typeof req.body?.author === "string" ? req.body.author.trim() : "";
+  if (!title || title.length > 250 || author.length > 200) {
+    return res.status(400).json({ error: "Comprueba el título y el autor del libro." });
+  }
+  try {
+    const history = db.prepare(`SELECT title, author, rating, substr(themes, 1, 160) AS themes
+      FROM books WHERE rating IS NOT NULL OR read_date IS NOT NULL
+      ORDER BY rating IS NOT NULL DESC, read_date DESC, id DESC LIMIT 60`).all() as Parameters<typeof assessBook>[2];
+    return res.json(await assessBook(title, author, history));
+  } catch (err) {
+    return sendGrokError(res, err);
+  }
 });
 
 /** POST /api/wishlist — añade un libro. Si no trae portada, la busca en Open Library. */
