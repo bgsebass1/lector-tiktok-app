@@ -95,6 +95,7 @@ export default function Dashboard() {
         </h1>
         <p className="mt-2 font-serif text-xl text-muted">¿Qué vamos a crear hoy?</p>
         <div className="mt-3 flex flex-wrap gap-2">
+          <Link to="/leer" className="btn-gold inline-flex min-h-11 items-center">Calcular tiempo de lectura</Link>
           <Link to="/mood" className="rounded-full border border-border px-3 py-1.5 text-sm text-cream transition hover:border-gold">🎭 Hoy me siento…</Link>
           <Link to="/oraculo" className="rounded-full border border-border px-3 py-1.5 text-sm text-cream transition hover:border-gold">🔮 Consultar al oráculo</Link>
         </div>
