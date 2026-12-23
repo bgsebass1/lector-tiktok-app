@@ -373,7 +373,22 @@ export interface TimelineEventInput {
 
 /* ---------- Lectura: sesiones + highlights ---------- */
 
+export interface ReadingProgress {
+  id: number;
+  book_id: number;
+  start_page: number;
+  end_page: number;
+  total_pages: number;
+  finished: number;
+  minutes: number | null;
+  created_at: string;
+}
+
 export interface ReadingSession {
+  start_page?: number | null;
+  end_page?: number | null;
+  total_pages?: number | null;
+  finished?: number;
   id: number;
   book_id: number | null;
   book_title: string | null;
@@ -806,6 +821,12 @@ export const api = {
 
   deleteWriting: (id: number) =>
     request<{ ok: boolean }>(`/api/writings/${id}`, { method: "DELETE" }),
+
+  readingProgress: (bookId?: number) => request<ReadingProgress[]>(`/api/reading/progress${bookId ? `?bookId=${bookId}` : ""}`),
+  saveProgress: (data: {
+    book_id: number; previous_id: number; request_key: string; start_page: number;
+    end_page: number; total_pages: number; finished: boolean; minutes: number | null; note: string | null;
+  }) => request<ReadingProgress>("/api/reading/progress", { method: "POST", body: JSON.stringify(data) }),
 
   listSessions: (bookId?: number) =>
     request<ReadingSession[]>(`/api/reading/sessions${bookId ? `?bookId=${bookId}` : ""}`),

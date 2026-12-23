@@ -1,3 +1,10 @@
+import progressSchema from './generated/progressSchema.js'
+const upgraded = new WeakSet()
+async function ensureProgress(DB) {
+  if (upgraded.has(DB)) return
+  await DB.prepare(progressSchema).run()
+  upgraded.add(DB)
+}
 import page from "./generated/page.js"
 import './generated/routes.js'
 import {checkSession,issueSession,revokeSession,sessionSchema} from './generated/services/deviceSessions.js'
@@ -47,6 +54,7 @@ async function serve(req,env){
     }
     return Response.json({verified:await verify(DB,body.data)})
   }
+  if(path.startsWith('/api/reading/') || ['/api/backup','/api/export-all'].includes(path)) await ensureProgress(DB)
   if(method==='GET'&&['/api/backup','/api/export-all'].includes(path))return Response.json(await backup(DB))
   if(!(await DB.prepare('SELECT verified FROM pliego_import WHERE id=1').first())?.verified)return fail('Verificación pendiente',503)
   if(path==='/api/access')return Response.json({ok:true})

@@ -9,7 +9,7 @@ export function normalized(data){
   if(!Array.isArray(data?.books)||!data.books.length)throw Error('Missing books')
   for(const t of Object.keys(data))if(!Object.hasOwn(tables,t))throw Error('Unexpected table')
   return Object.fromEntries(names.map(t=>{
-    const rows=data[t]??(['narratives','narrative_beats'].includes(t)?[]:null)
+    const rows=data[t]??(['narratives','narrative_beats','reading_checkpoints'].includes(t)?[]:null)
     if(!Array.isArray(rows))throw Error('Missing table: '+t)
     const cols=tables[t]
     const sorted=rows.map(row=>{

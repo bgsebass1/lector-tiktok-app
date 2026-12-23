@@ -1,9 +1,10 @@
+import { ReadingCardView } from "../components/ReadingCardView";
 import ReadingEstimate from "../components/ReadingEstimate";
 import ReadingShare from "../components/ReadingShare";
 import { sessionCard, weekCard, type ReadingCard } from "../lib/readingCard";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { api, type Book, type ReadingStats, type ReadingSession } from "../lib/api";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { api, type Book, type ReadingProgress, type ReadingStats, type ReadingSession } from "../lib/api";
 import ReadingHeatmap from "../components/ReadingHeatmap";
 
 /** Formatea minutos como "Xh Ym". */
@@ -23,8 +24,13 @@ export default function Leer() {
   const [sessions, setSessions] = useState<ReadingSession[]>([]);
   const [sharing, setSharing] = useState<ReadingCard | null>(null);
   const navigate = useNavigate();
+  const [query] = useSearchParams();
+  const [progress, setProgress] = useState<ReadingProgress[]>([]);
+  const active = progress.filter(p => !p.finished);
+  const week = weekCard(sessions, books);
 
   useEffect(() => {
+    api.readingProgress().then(setProgress).catch(() => {});
     api.listBooks().then(setBooks).catch(() => {});
     api.readingStats().then(setStats).catch(() => {});
     api.listSessions().then(setSessions).catch(() => {});
@@ -39,26 +45,18 @@ export default function Leer() {
 
       {sharing && <ReadingShare card={sharing} onClose={() => setSharing(null)} />}
 
-      <ReadingEstimate sessions={sessions} />
-
-      {/* Stats */}
-      <div className="mb-6 grid grid-cols-3 gap-3">
-        <Stat label="Tiempo total" value={stats ? fmtMin(stats.totalMinutes) : "—"} />
-        <Stat label="Sesiones" value={stats?.totalSessions ?? 0} />
-        <Stat label="Libros" value={stats?.booksTouched ?? 0} />
-      </div>
-
-      {/* Heatmap anual */}
-      <div className="mb-8">
-        <h2 className="mb-3 text-2xl text-cream">Tu año de lectura</h2>
-        <div className="card p-4">
-          <ReadingHeatmap />
-          {sessions.length > 0 && <button className="btn-ghost mt-4" onClick={() => setSharing(weekCard(sessions, books))}>Compartir últimos 7 días</button>}
-        </div>
-      </div>
-
+      <details key={query.toString()} open={query.has("calcular")} className="my-4"><summary className="cursor-pointer py-2 text-gold">Calcular tiempo de lectura</summary><ReadingEstimate sessions={sessions} /></details>
+      {!!active.length && <section className="mb-5"><h2 className="mb-2 text-2xl text-cream">Seguir leyendo</h2>
+        <div className="grid gap-2 sm:grid-cols-2">{active.map(p => {
+          const book = books.find(b => b.id === p.book_id);
+          return book && <button key={p.book_id} onClick={() => navigate(`/leer/${p.book_id}`)} className="card flex items-center gap-3 p-3 text-left">
+            {book.cover_url && <img className="h-14 w-10 rounded object-cover" src={book.cover_url} alt="" />}
+            <span className="min-w-0 flex-1"><span className="block font-serif text-lg text-cream">{book.title}</span>
+              <span className="text-sm text-gold">Página {p.end_page} de {p.total_pages} →</span></span>
+          </button>;
+        })}</div></section>}
       {/* Elegir libro */}
-      <h2 className="mb-3 text-2xl text-cream">¿Qué vas a leer?</h2>
+      <details open={!active.length} className="mb-4"><summary className="mb-3 cursor-pointer text-2xl text-cream">Elige un libro</summary>
       {books.length === 0 ? (
         <p className="text-muted">Agrega libros en la sección Libros para empezar a leer.</p>
       ) : (
@@ -72,11 +70,31 @@ export default function Leer() {
                   <span className="text-3xl">📖</span>
                 )}
               </div>
-              <div className="truncate p-2 text-xs text-cream">{b.title}</div>
+              <div className="p-2 text-xs text-cream"><span className="block truncate">{b.title}</span>
+                {progress.find(p => p.book_id === b.id)?.finished === 1 && <span className="text-gold">Terminado ✓</span>}</div>
             </button>
           ))}
         </div>
       )}
+
+      </details>
+      <section className="my-6"><h2 className="mb-3 text-2xl text-cream">Tus últimos siete días</h2>
+        <ReadingCardView card={week} onShare={() => setSharing(week)} /></section>
+
+      {/* Stats */}
+      <div className="mb-6 grid grid-cols-3 gap-3">
+        <Stat label="Tiempo total" value={stats ? fmtMin(stats.totalMinutes) : "—"} />
+        <Stat label="Sesiones" value={stats?.totalSessions ?? 0} />
+        <Stat label="Libros" value={stats?.booksTouched ?? 0} />
+      </div>
+
+      {/* Heatmap anual */}
+      <div className="mb-8">
+        <h2 className="mb-3 text-2xl text-cream">Tu año de lectura</h2>
+        <div className="card p-4">
+          <ReadingHeatmap />
+        </div>
+      </div>
 
       {/* Sesiones recientes */}
       {sessions.length > 0 && (

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   api,
   type Book,
+  type ReadingProgress,
   type BookRecommendation,
 } from "../lib/api";
 import { Link } from "react-router-dom";
@@ -17,6 +18,7 @@ import AddBookModal from "../components/AddBookModal";
  */
 export default function Books() {
   const [books, setBooks] = useState<Book[]>([]);
+  const [progress, setProgress] = useState<ReadingProgress[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Modal de agregar/editar.
@@ -42,6 +44,7 @@ export default function Books() {
   }
 
   useEffect(() => {
+    api.readingProgress().then(setProgress).catch(() => {});
     loadBooks();
   }, []);
 
@@ -81,7 +84,7 @@ export default function Books() {
         <div>
           <h1 className="text-4xl text-cream">Mi biblioteca</h1>
           <p className="mt-1 text-muted">
-            {books.length} {books.length === 1 ? "libro leído" : "libros leídos"}
+            {books.length} {books.length === 1 ? "libro" : "libros"}
           </p>
         </div>
         <button onClick={() => setShowAdd(true)} className="btn-gold">
@@ -107,6 +110,7 @@ export default function Books() {
             <BookCard
               key={book.id}
               book={book}
+              progress={progress.find(p => p.book_id === book.id)}
               onClick={() => setSelected(book)}
             />
           ))}
@@ -234,7 +238,7 @@ function BookDetail({ book, onClose, onEdit, onDelete }: DetailProps) {
               </button>
             </div>
 
-            <Link to={`/leer/${book.id}`} className="btn-gold mt-3 inline-flex min-h-11 items-center">Calcular tiempo de lectura</Link>
+            <Link to={`/leer/${book.id}`} className="btn-gold mt-3 inline-flex min-h-11 items-center">Mi lectura</Link>
 
             {book.rating != null && (
               <p className="mt-3 text-gold">★ {book.rating}/10</p>

@@ -309,6 +309,21 @@ export function initDb(): void {
     );
 
     /* ---- Módulo: Highlights / anotaciones de lectura ---- */
+    CREATE TABLE IF NOT EXISTS reading_checkpoints (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      previous_id INTEGER NOT NULL,
+      request_key TEXT NOT NULL UNIQUE,
+      start_page INTEGER NOT NULL,
+      end_page INTEGER NOT NULL,
+      total_pages INTEGER NOT NULL,
+      finished INTEGER NOT NULL DEFAULT 0,
+      minutes INTEGER,
+      note TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(book_id, previous_id)
+    );
+
     CREATE TABLE IF NOT EXISTS highlights (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       book_id INTEGER,
