@@ -1,3 +1,4 @@
+import ReadingEstimate from "../components/ReadingEstimate";
 import ReadingShare from "../components/ReadingShare";
 import { sessionCard, weekCard, type ReadingCard } from "../lib/readingCard";
 import { useEffect, useState } from "react";
@@ -37,6 +38,8 @@ export default function Leer() {
       </div>
 
       {sharing && <ReadingShare card={sharing} onClose={() => setSharing(null)} />}
+
+      <ReadingEstimate sessions={sessions} />
 
       {/* Stats */}
       <div className="mb-6 grid grid-cols-3 gap-3">
