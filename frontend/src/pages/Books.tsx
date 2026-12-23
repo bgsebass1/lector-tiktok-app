@@ -4,6 +4,7 @@ import {
   type Book,
   type BookRecommendation,
 } from "../lib/api";
+import { Link } from "react-router-dom";
 import BookCard from "../components/BookCard";
 import AddBookModal from "../components/AddBookModal";
 
@@ -232,6 +233,8 @@ function BookDetail({ book, onClose, onEdit, onDelete }: DetailProps) {
                 ✕
               </button>
             </div>
+
+            <Link to={`/leer/${book.id}`} className="btn-gold mt-3 inline-flex min-h-11 items-center">Calcular tiempo de lectura</Link>
 
             {book.rating != null && (
               <p className="mt-3 text-gold">★ {book.rating}/10</p>
