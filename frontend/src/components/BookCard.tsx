@@ -1,7 +1,8 @@
-import type { Book } from "../lib/api";
+import type { Book, ReadingProgress } from "../lib/api";
 
 interface Props {
   book: Book;
+  progress?: ReadingProgress;
   onClick: () => void;
 }
 
@@ -9,7 +10,7 @@ interface Props {
  * Tarjeta visual de un libro en el grid (estilo Goodreads / Letterboxd):
  * carátula grande con sombra, y al pasar el mouse se ve el rating.
  */
-export default function BookCard({ book, onClick }: Props) {
+export default function BookCard({ book, progress, onClick }: Props) {
   return (
     <button
       onClick={onClick}
@@ -45,6 +46,7 @@ export default function BookCard({ book, onClick }: Props) {
           {book.title}
         </p>
         <p className="text-sm text-muted">{book.author}</p>
+        {progress && <p className="mt-1 text-xs text-gold">{progress.finished ? "Terminado ✓" : `Leyendo · pág. ${progress.end_page} de ${progress.total_pages}`}</p>}
       </div>
     </button>
   );

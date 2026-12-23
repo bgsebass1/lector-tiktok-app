@@ -1,4 +1,4 @@
-import type { Book, ReadingSession } from "./api";
+import type { Book, ReadingProgress, ReadingSession } from "./api";
 
 export interface ReadingCard {
   label: string;
@@ -35,7 +35,23 @@ export function sessionCard(s: ReadingSession, cover?: string | null): ReadingCa
     metrics.push([String(s.pages), "Páginas"]);
     if (s.minutes > 0) metrics.push([String(Math.round(s.pages * 60 / s.minutes)), "Pág./hora"]);
   }
-  return { label: "Sesión de lectura", title: s.book_title || "Lectura", cover, metrics, footer: dateLabel(localDate(s.created_at)) };
+  const date = localDate(s.created_at);
+  const progress = s.end_page != null && s.total_pages ? { end: s.end_page, total: s.total_pages } : undefined;
+  return { label: (s.finished ? "Libro terminado" : "Sesión") + " · " + dateLabel(date) + " · " +
+      date.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }),
+    title: s.book_title || "Lectura", cover, metrics, progress,
+    footer: progress && s.start_page != null ? `De la página ${s.start_page} a la ${progress.end}` : "" };
+
+}
+
+export function checkpointCard(p: ReadingProgress, book: Book): ReadingCard {
+  const card = sessionCard({ ...p, id: -p.id, book_title: book.title, minutes: p.minutes ?? 0,
+    pages: p.end_page - p.start_page, note: null }, book.cover_url);
+  if (p.minutes === null) {
+    card.label = (p.finished ? "Libro terminado" : "Avance de lectura") + " · " + dateLabel(localDate(p.created_at));
+    card.metrics = undefined;
+  }
+  return card;
 }
 
 export function dayCard(sessions: ReadingSession[], selected: ReadingSession, cover?: string | null): ReadingCard {
@@ -46,7 +62,7 @@ export function dayCard(sessions: ReadingSession[], selected: ReadingSession, co
   const pages = rows.every(row => row.pages != null)
     ? rows.reduce((sum, row) => sum + (row.pages ?? 0), 0) : null;
   const card = sessionCard({ ...selected, minutes, pages }, cover);
-  return { ...card, label: "Lectura del día · " + dateLabel(date),
+  return { ...card, progress: undefined, label: "Lectura del día · " + dateLabel(date),
     footer: rows.length === 1 ? "1 sesión" : rows.length + " sesiones" };
 }
 
@@ -69,7 +85,7 @@ export function weekCard(sessions: ReadingSession[], library: Book[], today = ne
   const total = days.reduce((sum, day) => sum + day.minutes, 0);
   return {
     label: dateLabel(days[0].date) + " — " + dateLabel(today),
-    title: total + " min de lectura",
+    title: (total >= 60 ? Math.floor(total / 60) + " h " + total % 60 + " min" : total + " min") + " de lectura",
     days,
     footer: "",
     books: [...books.values()].sort((a, b) => b.minutes - a.minutes),

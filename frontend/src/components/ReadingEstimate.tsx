@@ -1,14 +1,14 @@
 import { useState } from "react";
 import type { ReadingSession } from "../lib/api";
 
-function formatDuration(minutes: number): string {
+export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (!hours) return `${rest} min`;
   return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
-function readingPace(sessions: ReadingSession[]): number | null {
+export function readingPace(sessions: ReadingSession[]): number | null {
   let pages = 0;
   let minutes = 0;
   for (const session of sessions) {

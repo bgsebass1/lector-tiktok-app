@@ -1,9 +1,11 @@
+import { ReadingProgressPanel, ProgressEditor } from "../components/ReadingProgressPanel";
+import { ReadingCardView } from "../components/ReadingCardView";
 import ReadingEstimate from "../components/ReadingEstimate";
 import ReadingShare from "../components/ReadingShare";
-import { dayCard, sessionCard, quoteCard, type ReadingCard } from "../lib/readingCard";
+import { checkpointCard, dayCard, sessionCard, quoteCard, type ReadingCard } from "../lib/readingCard";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api, type Book, type ReadingSession, type Highlight } from "../lib/api";
+import { api, type Book, type ReadingProgress, type ReadingSession, type Highlight } from "../lib/api";
 import { notifyOk, notifyGrokError } from "../lib/notify";
 import { fmtMin } from "./Leer";
 
@@ -19,7 +21,22 @@ function clock(s: number): string {
  */
 export default function LeerSesion() {
   const { bookId } = useParams();
-  const id = Number(bookId);
+  return <BookReading key={bookId} id={Number(bookId)} />;
+}
+
+function BookReading({ id }: { id: number }) {
+  const [history, setHistory] = useState<ReadingProgress[]>([]);
+  const progress = history[0] ?? null;
+  const [progressReady, setProgressReady] = useState(false);
+  const [progressError, setProgressError] = useState(false);
+  const [editing, setEditing] = useState<"update" | "finish" | "timed" | null>(null);
+  function loadProgress() {
+    setProgressError(false);
+    api.readingProgress(id).then(rows => {
+      setHistory(rows);
+      setProgressReady(true);
+    }).catch(() => setProgressError(true));
+  }
   const [sharing, setSharing] = useState<ReadingCard | null>(null);
   const navigate = useNavigate();
 
@@ -39,6 +56,7 @@ export default function LeerSesion() {
   }
 
   useEffect(() => {
+    loadProgress();
     api.getBook(id).then(setBook).catch(() => {});
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,27 +77,27 @@ export default function LeerSesion() {
   function finish() {
     setRunning(false);
     if (seconds < 5) return notifyGrokError(new Error("La sesión es demasiado corta."));
-    setShowSave(true);
+    if (progressReady && !progress?.finished) setEditing("timed");
+    else setShowSave(true);
   }
 
   return (
     <div className="mx-auto max-w-xl">
       <div className="mb-4 flex items-center gap-3">
         <button onClick={() => navigate("/leer")} className="btn-ghost !px-3 !py-2 text-sm">← Volver</button>
-        {book && (
-          <div className="flex items-center gap-3">
-            {book.cover_url && <img src={book.cover_url} alt="" className="h-12 w-8 rounded object-cover" />}
-            <div>
-              <div className="font-serif text-xl text-cream">{book.title}</div>
-              <div className="text-xs text-muted">{book.author}</div>
-            </div>
-          </div>
-        )}
       </div>
-
       {sharing && <ReadingShare card={sharing} onClose={() => setSharing(null)} />}
-
-      <ReadingEstimate key={id} sessions={sessions.filter((s) => s.book_id === id)} />
+      {book && <ReadingProgressPanel book={book} progress={progress} sessions={sessions}
+        onEdit={finish => setEditing(finish ? "finish" : "update")} busy={!progressReady || running || seconds > 0} />}
+      {progressError && <p role="alert" className="mb-4 text-sm text-muted">No se pudo cargar tu progreso. <button className="text-gold" onClick={loadProgress}>Volver a intentar</button></p>}
+      {editing && book && <ProgressEditor book={book} progress={progress} finish={editing === "finish"}
+        onTimeOnly={editing === "timed" ? () => { setEditing(null); setShowSave(true); } : undefined}
+        minutes={editing === "timed" ? Math.max(1, Math.round(seconds / 60)) : undefined} onClose={() => setEditing(null)}
+        onSaved={row => { setHistory(previous => [row, ...previous.filter(p => p.id !== row.id)]); if (editing === "timed") setSeconds(0); setEditing(null); loadData(); }} />}
+      {book && progress && <div className="mb-4"><ReadingCardView card={checkpointCard(progress, book)} onShare={() => setSharing(checkpointCard(progress, book))} /></div>}
+      {book && history.length > 1 && <details className="mb-4"><summary className="cursor-pointer py-2 text-gold">Avances anteriores ({history.length - 1})</summary>
+        <div className="space-y-2">{history.slice(1).map(row => <ReadingCardView key={row.id} card={checkpointCard(row, book)} onShare={() => setSharing(checkpointCard(row, book))} />)}</div></details>}
+      {!progress && sessions[0] && <div className="mb-4"><ReadingCardView card={sessionCard(sessions[0], book?.cover_url)} onShare={() => setSharing(sessionCard(sessions[0], book?.cover_url))} /></div>}
 
       {/* Cronómetro */}
       <div className="card p-8 text-center">
@@ -89,7 +107,7 @@ export default function LeerSesion() {
             {running ? "Pausar" : seconds > 0 ? "Reanudar" : "Iniciar"}
           </button>
           <button onClick={finish} disabled={seconds === 0} className="btn-ghost disabled:opacity-40">
-            Terminar
+            Guardar sesión
           </button>
           {seconds > 0 && !running && (
             <button onClick={() => setSeconds(0)} className="btn-ghost">Reiniciar</button>
@@ -97,8 +115,9 @@ export default function LeerSesion() {
         </div>
       </div>
 
-      {!running && seconds === 0 && <button onClick={() => { setManualSession(true); setShowSave(true); }}
+      {!running && seconds === 0 && <button onClick={() => { if (progress && !progress.finished) setEditing("update"); else { setManualSession(true); setShowSave(true); } }}
         className="btn-ghost mt-3">Registrar lo que leí hoy</button>}
+      <details className="my-4"><summary className="cursor-pointer py-2 text-sm text-gold">Calcular tiempo de lectura</summary><ReadingEstimate sessions={sessions} /></details>
       {/* Highlights */}
       <div className="mt-8">
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -109,11 +128,9 @@ export default function LeerSesion() {
         <div className="mt-4 space-y-3">
           {highlights.map((h) => (
             <div key={h.id} className="card p-4">
-              <p className="font-serif text-lg italic text-cream">“{h.text}”</p>
+              <ReadingCardView card={quoteCard(h, book?.author, book?.cover_url)} onShare={() => setSharing(quoteCard(h, book?.author, book?.cover_url))} />
               {h.note && <p className="mt-2 text-sm text-cream/80">{h.note}</p>}
-              <div className="mt-2 flex items-center justify-between">
-                <span className="text-xs text-muted">{h.page != null ? `p. ${h.page}` : ""}</span>
-                <button className="btn-ghost" onClick={() => setSharing(quoteCard(h, book?.author, book?.cover_url))}>Compartir</button>
+              <div className="mt-2 flex justify-end">
                 <button onClick={async () => { await api.deleteHighlight(h.id); loadData(); }} className="text-xs text-muted hover:text-red-400">
                   Borrar
                 </button>

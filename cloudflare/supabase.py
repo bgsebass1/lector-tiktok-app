@@ -9,8 +9,8 @@ def convert(doc):
     db.execute("pragma foreign_keys=on")
     db.executescript(schema)
     names=[r[0] for r in db.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'")]
-    data=doc['data']
-    if len(names)!=26 or set(data)!=set(names):raise ValueError("Expected 26 tables")
+    data={'reading_checkpoints': [], **doc['data']}
+    if len(names)!=27 or set(data)!=set(names):raise ValueError("Unexpected tables")
     def literal(x):
         if x is None:return 'NULL'
         if type(x)==int:return str(x)

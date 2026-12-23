@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import worker from './worker.js'
 import {tables,schema} from './generated/schema.js'
 import {routes} from './adapter.js'
-import {initialize,importEmpty,backup,verify} from './portability.js'
+import {initialize,importEmpty,backup,verify,normalized} from './portability.js'
 const sqlite=new DatabaseSync(':memory:')
 const DB={
  prepare(sql){
@@ -74,6 +74,34 @@ for(const {parts,method} of routes){
 const book=await request('/api/books','POST',{title:'Prueba',author:'María'})
 assert.equal(book.status,201)
 assert.equal((await book.json()).id,2)
+// A legacy backup has no checkpoints. A saved range survives reload and retries.
+const legacy=structuredClone(data)
+delete legacy.reading_checkpoints
+const initial=await (await request('/api/reading/stats')).json()
+const update={book_id:2,previous_id:0,request_key:crypto.randomUUID(),start_page:1,end_page:80,total_pages:160,finished:false,minutes:47}
+const save=body=>request('/api/reading/progress','POST',body)
+assert.equal((await save({...update,end_page:161})).status,400)
+const first=await (await save(update)).json()
+assert(first.id>0)
+assert.equal((await (await save(update)).json()).id,first.id)
+assert.equal((await save({...update,request_key:crypto.randomUUID()})).status,409)
+assert.equal((await (await request('/api/reading/progress?bookId=2')).json())[0].end_page,80)
+const last={...update,previous_id:first.id,request_key:crypto.randomUUID(),start_page:80,end_page:160,minutes:45,finished:true}
+assert.equal((await save({...last,start_page:70})).status,409)
+const finished=await (await save(last)).json()
+assert.equal(finished.finished,1)
+assert.equal((await save({...last,previous_id:finished.id,start_page:160,request_key:crypto.randomUUID()})).status,409)
+const timed=await (await request('/api/reading/sessions?bookId=2')).json()
+assert.deepEqual(timed.map(s=>s.pages).sort(),[79,80])
+const stats=await (await request('/api/reading/stats')).json()
+assert.equal(stats.totalMinutes-initial.totalMinutes,92)
+assert.equal(stats.totalSessions-initial.totalSessions,2)
+assert.equal((await backup(DB)).data.reading_checkpoints.length,3)
+const plainBook=await (await request('/api/books','POST',{title:'Sin cronómetro',author:'María'})).json()
+assert.equal((await save({...update,book_id:plainBook.id,request_key:crypto.randomUUID(),minutes:null})).status,200)
+assert.deepEqual(await (await request('/api/reading/sessions?bookId='+plainBook.id)).json(),[])
+assert.equal((await (await request('/api/reading/stats')).json()).totalMinutes,stats.totalMinutes)
+assert.equal(normalized(legacy).reading_checkpoints.length,0)
 assert.equal((await request('/api/books/2','DELETE')).status,200)
 assert.equal((await request('/api/books/2')).status,404)
-console.log('OK:',routes.length,'routes;',count,'GET paths; 26 tables; rollback, auth, verification, create and delete.')
+console.log('OK:',routes.length,'routes;',count,'GET paths; 27 tables; rollback, auth, verification, create and delete.')
