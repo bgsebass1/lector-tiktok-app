@@ -1,3 +1,4 @@
+import ReadingEstimate from "../components/ReadingEstimate";
 import ReadingShare from "../components/ReadingShare";
 import { dayCard, sessionCard, quoteCard, type ReadingCard } from "../lib/readingCard";
 import { useEffect, useRef, useState } from "react";
@@ -77,6 +78,8 @@ export default function LeerSesion() {
       </div>
 
       {sharing && <ReadingShare card={sharing} onClose={() => setSharing(null)} />}
+
+      <ReadingEstimate key={id} sessions={sessions.filter((s) => s.book_id === id)} />
 
       {/* Cronómetro */}
       <div className="card p-8 text-center">
